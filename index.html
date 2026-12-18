@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="太阳系观测仪：以真实轨道周期运行八大行星、冥王星与二十一颗主要卫星，呈现太阳光照下的昼夜与月相变化。"
+    />
+    <meta name="theme-color" content="#04060b" />
+    <title>太阳系观测仪 · HELIOS</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23070a12'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23f6c978'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23f6c978' stroke-opacity='.45' stroke-width='2'/%3E%3Ccircle cx='52' cy='24' r='4' fill='%2386b8ff'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="loader" class="loader" aria-live="polite">
+      <div class="loader-inner">
+        <div class="loader-orbit"><i></i><b></b></div>
+        <p>正在校准轨道</p>
+        <span>CALIBRATING ORBITS</span>
+      </div>
+    </div>
+
+    <div id="spaceWrap" class="space-wrap" aria-hidden="true">
+      <canvas id="space"></canvas>
+      <div id="labels" class="labels"></div>
+    </div>
+    <div class="vignette"></div>
+    <div class="grain"></div>
+
+    <header class="topbar">
+      <button id="brandBtn" class="brand" type="button" aria-label="返回太阳系全景">
+        <svg class="brand-orbit" viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="22" r="5.2" fill="currentColor" />
+          <ellipse cx="22" cy="22" rx="18" ry="8.4" fill="none" stroke="currentColor" stroke-opacity=".32" stroke-width="1" transform="rotate(-24 22 22)" />
+          <ellipse cx="22" cy="22" rx="13" ry="18" fill="none" stroke="currentColor" stroke-opacity=".16" stroke-width="1" transform="rotate(28 22 22)" />
+          <circle cx="35.5" cy="12.8" r="2.1" fill="#8fb9ff" />
+        </svg>
+        <span class="brand-text"><strong>HELIOS</strong><small>太阳系观测仪</small></span>
+      </button>
+
+      <div class="top-actions">
+        <div class="orbit-switch" role="group" aria-label="轨道要素">
+          <span class="switch-label">轨道要素</span>
+          <button type="button" data-toggle="ecc" aria-pressed="false" title="轨道偏心率：开 / 关">偏心率</button>
+          <button type="button" data-toggle="inc" aria-pressed="false" title="轨道倾角：开 / 关"><span class="long">轨道倾角</span><span class="short">倾角</span></button>
+        </div>
+        <div class="scale-switch" role="group" aria-label="轨道距离尺度">
+          <span class="switch-label">轨道尺度</span>
+          <button type="button" data-mode="compact" class="active" aria-pressed="true">
+            <span class="long">观测压缩</span><span class="short">压缩</span>
+          </button>
+          <button type="button" data-mode="real" aria-pressed="false">
+            <span class="long">真实距离</span><span class="short">真实</span>
+          </button>
+        </div>
+        <button id="aboutBtn" class="about-btn" type="button" aria-label="关于本图">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 10.6v6.2M12 7.5v.2" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <button id="backBtn" class="back-btn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
+      <span>返回全景</span>
+    </button>
+
+    <main class="hero" id="hero">
+      <p class="eyebrow"><i></i>SOLAR SYSTEM · LIVE ORRERY</p>
+      <h1>太阳系<span class="title-dot">。</span></h1>
+      <p class="hero-sub">A field guide to <em>eight worlds</em><br />a dwarf planet and their moons.</p>
+      <p class="hero-desc">
+        八颗行星、一颗矮行星，二十一颗主要卫星。沿着真实的轨道周期运行，在同一颗恒星的光里明暗交替。
+      </p>
+      <div class="hero-stats" aria-label="太阳系概览">
+        <div><strong>08</strong><span>行星</span></div>
+        <div><strong>01</strong><span>矮行星</span></div>
+        <div><strong>21</strong><span>主要卫星</span></div>
+        <div><strong>01</strong><span>恒星</span></div>
+      </div>
+      <p class="hero-hint"><span class="hint-line"></span>点击星体，或从下方索引靠近一颗世界</p>
+    </main>
+
+    <aside class="detail" id="detail" aria-live="polite" aria-hidden="true">
+      <div class="detail-glow" id="detailGlow"></div>
+      <div class="detail-top">
+        <p class="detail-kicker"><span id="detailIndex">03</span><i></i><span id="detailKind">行星</span></p>
+        <button id="detailClose" class="icon-close" type="button" aria-label="关闭详情并返回全景">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <div class="detail-scroll" id="detailScroll">
+        <div class="detail-title">
+          <span class="detail-symbol" id="detailSymbol">⊕</span>
+          <div>
+            <h2 id="detailName">地球</h2>
+            <p class="detail-en" id="detailEn">EARTH</p>
+          </div>
+        </div>
+        <p class="detail-tag" id="detailTag"></p>
+        <p class="detail-desc" id="detailDesc"></p>
+        <blockquote class="detail-highlight" id="detailHighlight"></blockquote>
+        <dl class="stats-grid" id="statsGrid"></dl>
+        <div class="moon-section" id="moonSection">
+          <div class="section-head">
+            <span>主要卫星</span>
+            <span class="section-count" id="moonCountLabel"></span>
+          </div>
+          <div class="moon-list" id="moonList"></div>
+          <p class="moon-empty" id="moonEmpty" hidden>这颗行星没有天然卫星。</p>
+        </div>
+        <button class="parent-card" id="parentCard" type="button" hidden>
+          <span class="parent-orb" id="parentOrb"></span>
+          <span class="parent-copy"><small>环绕行星</small><strong id="parentName">地球</strong></span>
+          <span class="parent-go">回到行星<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></span>
+        </button>
+      </div>
+      <p class="detail-foot">轨道周期与行星半径按真实比例 · 观测压缩模式下太阳与轨道间距会缩小</p>
+      <p class="detail-model" id="detailModel" hidden></p>
+    </aside>
+
+    <div id="tooltip" class="tooltip" role="status"></div>
+
+    <footer class="dock" id="dock">
+      <div class="dock-time">
+        <button id="playBtn" class="play-btn" type="button" aria-label="暂停时间" title="暂停 / 继续">
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5v14M15.5 5v14" /></svg>
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 18 12 8 18.5z" /></svg>
+        </button>
+        <div class="time-read">
+          <div class="time-cap"><span>模拟时刻</span><i></i><b id="speedRead">实时 · 1 秒 / 秒</b></div>
+          <div class="time-date"><span id="simDate">----</span><span id="simClock">--:--:--</span></div>
+        </div>
+        <div class="speeds" id="speeds" role="group" aria-label="时间流速"></div>
+        <button id="resetTime" class="reset-time" type="button" title="回到当前时刻" aria-label="回到当前时刻">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4 4.2v4.4h4.4" /></svg>
+        </button>
+      </div>
+      <div class="dock-sep" aria-hidden="true"></div>
+      <nav class="planet-rail" id="planetRail" aria-label="行星索引"></nav>
+    </footer>
+
+    <div class="modal" id="aboutModal" aria-hidden="true">
+      <div class="modal-scrim" data-close="modal"></div>
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+        <button class="modal-close" type="button" data-close="modal" aria-label="关闭说明">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+        <p class="eyebrow"><i></i>FIELD NOTES · 01</p>
+        <h2 id="aboutTitle">这是一张怎样的<br /><em>太阳系图</em>？</h2>
+        <div class="modal-grid">
+          <article>
+            <span>01</span>
+            <h3>运动：周期是真的</h3>
+            <p>八大行星与冥王星（矮行星）的公转周期、自转周期与转轴倾角取自 NASA 行星事实表；轨道位置用 JPL 近似轨道要素（1800–2050 年有效）解开普勒方程，冥王星取自同一张表的 Table 2，偏心率 0.249、倾角 17.1° 都明显更大。默认的「实时」模式跟随系统时间，看到的就是此刻行星相对太阳的位置；底部可切换实时，或 1 分 / 1 时 / 1 天 三档流速，切换档位后自动退出实时。二十一颗主要卫星同样使用真实轨道周期，海卫一与金星、天王星保持逆行，冥王星与冥卫一互相潮汐锁定。</p>
+          </article>
+          <article>
+            <span>02</span>
+            <h3>光照：只有一个光源</h3>
+            <p>画面里所有的光都来自中心的太阳。行星与卫星的晨昏线、月相变化和“背光面”都由同一个点光源实时计算，没有额外的补光贴图。</p>
+          </article>
+          <article>
+            <span>03</span>
+            <h3>关系：层级与大小</h3>
+            <p>「真实距离」下所有尺寸都按同一比例尺：太阳半径 89.6 单位（地球的 109 倍、木星的 9.7 倍），行星、矮行星与卫星的半径也按真实比例缩放，不做任何放大。因为太阳比行星大得多，全景里行星只是些小点——投影不足 1 像素的行星会在它的准确位置显示一个同色小星点，方便找到它，但行星本体仍按真实大小绘制。「观测压缩」为了全景观感把太阳缩到 13 单位（约 1.4 倍木星半径）、明显小于地球的行星略微放大（水星 ×1.40、火星 ×1.25、冥王星 ×1.55），并保证每颗行星在屏幕上至少 1.8 像素。木星、土星、天王星的卫星轨道面跟随行星赤道面，因此天王星的卫星是“竖着”转的。</p>
+          </article>
+          <article>
+            <span>04</span>
+            <h3>距离：两种观看方式</h3>
+            <p>“观测压缩”把行星间距压紧（水星 24 → 海王星 114 → 冥王星 132 单位），便于同屏观看；“真实距离”按 AU 线性展开（1 AU = 360 单位，太阳半径 89.6、水星近日点 110.7，整条水星轨道留在太阳之外），默认取景到土星轨道（约 9.55 AU）——内侧四颗行星挤在太阳身旁，而天王星（19 AU）、海王星（30 AU）与冥王星（39.5 AU）要缩小视图才能看到。</p>
+          </article>
+        </div>
+        <div class="modal-note">
+          <p><b>简化说明</b> 行星轨道为 J2000 黄道面上的二体开普勒轨道，未计入行星间的引力摄动与岁差；关闭「偏心率 / 轨道倾角」后回到共面圆近似。卫星轨道按母星赤道面圆轨道近似，只收录主要代表，并非全部。尺寸与距离各自按同一比例尺，但两者之间的比例（行星半径相对轨道距离）统一放大了约 53 倍——否则行星不足一个像素；这一层放大在两种模式下是一致的，「观测压缩」只是额外缩小了太阳与轨道间距并放大了小行星。本图适合科普与观察，不作历表计算使用。</p>
+        </div>
+        <div class="modal-credits">
+          <span>数据 · NASA Planetary Fact Sheet / NASA Moon Pages / JPL 近似轨道要素（卫星计数截至 2026 年 8 月）</span>
+          <span>贴图 · Solar System Scope（CC BY 4.0）· 2K 起步，后台升级至 8K / 4K；冥王星、冥卫一取自 NASA 新视野号；卫星地图取自 NASA 3D Resources / USGS Astrogeology（旅行者、伽利略、卡西尼影像，未拍摄区域以平均色调平滑填补）</span>
+          <span>模型 · NASA SVS（月球 LRO）/ NASA 3D Resources（火卫一、火卫二、冥王星、冥卫一）</span>
+          <span>渲染 · Three.js · Vite</span>
+        </div>
+      </section>
+    </div>
+
+    <noscript>
+      <div class="noscript">这个太阳系观测仪需要启用 JavaScript 与 WebGL 才能运行。</div>
+    </noscript>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

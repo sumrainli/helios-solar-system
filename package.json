@@ -1,0 +1,21 @@
+{
+  "name": "helios-solar-system",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "HELIOS 太阳系观测仪 — 八大行星与主要卫星的真实轨道、光照与 3D 交互",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.169.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

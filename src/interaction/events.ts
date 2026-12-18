@@ -1,0 +1,219 @@
+import { allBodies, dom, moonObjects, planetObjects, rt, state } from '../core/state';
+import { applyViewOffset, computeGlobalPose, startFlight, targetViewShift } from '../camera/camera';
+import { closeModal, openModal, resetTime, syncOrbitSwitchUI, togglePause } from '../ui/hud';
+import { setOrbitFlags } from '../core/orbit';
+import { exitFocus, goBack, selectBody, setScaleMode } from './navigation';
+import { hideTooltip, pickAt, showTooltip } from './picking';
+
+let pointerDown: { x: number; y: number; t: number; id: number; moved: boolean } | null = null;
+let resizeTimer = 0;
+
+export function bindCanvasEvents(): void {
+  const canvas = rt.renderer.domElement;
+
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    pointerDown = { x: event.clientX, y: event.clientY, t: performance.now(), id: event.pointerId, moved: false };
+    canvas.classList.add('is-grabbing');
+    hideTooltip();
+  });
+
+  canvas.addEventListener('pointermove', (event) => {
+    if (pointerDown && pointerDown.id === event.pointerId) {
+      if (Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 6) pointerDown.moved = true;
+    }
+    if (event.pointerType === 'touch') return;
+    if (state.flying) return;
+
+    const body = pickAt(event.clientX, event.clientY);
+    state.hovered = body;
+    canvas.classList.toggle('is-hovering', !!body);
+    if (body) showTooltip(body, event.clientX, event.clientY);
+    else hideTooltip();
+  });
+
+  canvas.addEventListener('pointerup', (event) => {
+    canvas.classList.remove('is-grabbing');
+    const d = pointerDown;
+    pointerDown = null;
+    if (!d || d.id !== event.pointerId) return;
+
+    const isClick = !d.moved && performance.now() - d.t < 650;
+    if (isClick && !state.flying) {
+      const body = pickAt(event.clientX, event.clientY);
+      if (body) {
+        selectBody(body);
+        return;
+      }
+    }
+
+    if (event.pointerType === 'mouse' && !state.flying) {
+      const body = pickAt(event.clientX, event.clientY);
+      state.hovered = body;
+      canvas.classList.toggle('is-hovering', !!body);
+      if (body) showTooltip(body, event.clientX, event.clientY);
+      else hideTooltip();
+    }
+  });
+
+  canvas.addEventListener('pointercancel', () => {
+    pointerDown = null;
+    state.hovered = null;
+    canvas.classList.remove('is-grabbing', 'is-hovering');
+    hideTooltip();
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    if (!pointerDown) {
+      state.hovered = null;
+      canvas.classList.remove('is-hovering');
+      hideTooltip();
+    }
+  });
+
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    hideTooltip();
+  });
+}
+
+export function bindUIEvents(): void {
+  dom.playBtn.addEventListener('click', togglePause);
+  dom.resetTime.addEventListener('click', resetTime);
+
+  document.querySelectorAll<HTMLElement>('.scale-switch button').forEach((btn) => {
+    btn.addEventListener('click', () => setScaleMode(btn.dataset.mode === 'real' ? 'real' : 'compact'));
+  });
+
+  document.querySelectorAll<HTMLElement>('.orbit-switch button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.toggle;
+      if (key === 'ecc') setOrbitFlags({ ecc: !state.useEcc });
+      else if (key === 'inc') setOrbitFlags({ inc: !state.useInc });
+      syncOrbitSwitchUI();
+    });
+  });
+
+  dom.backBtn.addEventListener('click', goBack);
+  dom.detailClose.addEventListener('click', exitFocus);
+
+  dom.brandBtn.addEventListener('click', () => {
+    if (state.focus) exitFocus();
+    else startFlight(null, state.reducedMotion ? 0.05 : 1.1);
+  });
+
+  dom.parentCard.addEventListener('click', () => {
+    const id = dom.parentCard.dataset.parentId;
+    const parent = planetObjects.get(id);
+    if (parent) selectBody(parent);
+  });
+
+  // 事件委托：标签点击
+  dom.labels.addEventListener('click', (event: MouseEvent) => {
+    const target = (event.target as HTMLElement).closest('.label') as HTMLElement | null;
+    if (!target?.dataset.id) return;
+    event.stopPropagation();
+    const body = allBodies.get(target.dataset.id);
+    if (body) selectBody(body);
+  });
+
+  // 鼠标停在标签上时，滚轮仍应缩放视图：转发给画布上的 OrbitControls
+  dom.labels.addEventListener(
+    'wheel',
+    (event: WheelEvent) => {
+      event.preventDefault();
+      rt.renderer.domElement.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: event.deltaY,
+          deltaX: event.deltaX,
+          deltaMode: event.deltaMode,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          cancelable: true,
+          bubbles: false,
+        })
+      );
+    },
+    { passive: false }
+  );
+
+  // 事件委托：底部行星索引
+  dom.planetRail.addEventListener('click', (event: MouseEvent) => {
+    const target = (event.target as HTMLElement).closest('.rail-item') as HTMLElement | null;
+    if (!target?.dataset.id) return;
+    const obj = planetObjects.get(target.dataset.id);
+    if (obj) selectBody(obj);
+  });
+
+  // 事件委托：详情面板里的卫星胶囊
+  dom.moonList.addEventListener('click', (event: MouseEvent) => {
+    const target = (event.target as HTMLElement).closest('.moon-chip') as HTMLElement | null;
+    if (!target?.dataset.id) return;
+    const moon = moonObjects.get(target.dataset.id);
+    if (moon) selectBody(moon);
+  });
+
+  dom.aboutBtn.addEventListener('click', openModal);
+  dom.aboutModal.querySelectorAll('[data-close="modal"]').forEach((el: Element) => {
+    el.addEventListener('click', closeModal);
+  });
+
+  document.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      if (dom.aboutModal.classList.contains('is-open')) {
+        closeModal();
+        dom.aboutBtn.focus({ preventScroll: true });
+      } else if (state.focus) {
+        goBack();
+      }
+    } else if (
+      event.key === ' ' &&
+      !(event.target instanceof HTMLButtonElement) &&
+      !dom.aboutModal.classList.contains('is-open')
+    ) {
+      // 空格：暂停 / 继续（按钮聚焦时保留原生行为）
+      event.preventDefault();
+      togglePause();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(onResize, 70);
+  });
+}
+
+export function onResize(): void {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+
+  rt.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  rt.renderer.setSize(w, h, false);
+  if (rt.starMaterial) rt.starMaterial.uniforms.uPixelRatio.value = rt.renderer.getPixelRatio();
+
+  state.viewDirty = true;
+
+  if (state.flying) {
+    startFlight(state.focus, state.reducedMotion ? 0.05 : 0.6);
+    return;
+  }
+
+  if (state.focus) {
+    // 旋转屏幕 / 改变窗口后，新宽高比下的聚焦机位不同：重新飞过去取景；视图偏移也会跟着滑向新位置
+    startFlight(state.focus, state.reducedMotion ? 0.05 : 0.6);
+    return;
+  }
+
+  const pose = computeGlobalPose();
+  rt.camera.position.copy(pose.pos);
+  rt.controls.target.set(0, 0, 0);
+  rt.camera.lookAt(0, 0, 0);
+  const shift = targetViewShift(null);
+  state.viewShift = shift.x;
+  state.viewShiftY = shift.y;
+  state.appliedShift = state.viewShift;
+  state.appliedShiftY = state.viewShiftY;
+  state.viewDirty = true;
+  applyViewOffset();
+  rt.controls.update();
+}
