@@ -118,11 +118,15 @@ export function bindUIEvents(): void {
   });
 
   // 手机端详情抽屉：上滑展开、下滑收起（展开时需已滚到顶部）；不阻止默认滚动
-  let swipeStart: { x: number; y: number } | null = null;
+  let swipeStart: { x: number; y: number; scrollTop: number } | null = null;
   dom.detail.addEventListener(
     'touchstart',
     (event: TouchEvent) => {
-      swipeStart = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+      // 记录手势开始时的滚动位置：只有「本来就在顶部」的下滑才算收起，滚动内容时不会误触
+      swipeStart =
+        event.touches.length === 1
+          ? { x: event.touches[0].clientX, y: event.touches[0].clientY, scrollTop: dom.detailScroll.scrollTop }
+          : null;
     },
     { passive: true }
   );
@@ -136,10 +140,11 @@ export function bindUIEvents(): void {
       const t = event.changedTouches[0];
       const dx = t.clientX - swipeStart.x;
       const dy = t.clientY - swipeStart.y;
+      const startedAtTop = swipeStart.scrollTop <= 0;
       swipeStart = null;
       if (Math.abs(dy) < 44 || Math.abs(dy) < Math.abs(dx) * 1.4) return;
       if (dy < 0 && isDetailPeek()) setDetailPeek(false);
-      else if (dy > 0 && !isDetailPeek() && dom.detailScroll.scrollTop <= 0) setDetailPeek(true);
+      else if (dy > 0 && !isDetailPeek() && startedAtTop) setDetailPeek(true);
     },
     { passive: true }
   );
