@@ -226,26 +226,6 @@ body.is-focus .vignette {
     linear-gradient(270deg, rgba(4, 6, 11, 0.9) 0%, rgba(4, 6, 11, 0.56) 23%, rgba(4, 6, 11, 0) 51%);
 }
 
-/* 颗粒层：噪点必须是灰度（feColorMatrix saturate 0）。
-   彩色 noise 在明亮的太阳光晕上做 overlay 会显出绿色斑点（手机端尤其明显） */
-.grain {
-  position: fixed;
-  inset: -20%;
-  z-index: 3;
-  pointer-events: none;
-  opacity: 0.085;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
-  animation: grainShift 0.9s steps(2) infinite;
-}
-@keyframes grainShift {
-  0% { transform: translate(0, 0); }
-  25% { transform: translate(-2%, 1.5%); }
-  50% { transform: translate(1.5%, -2%); }
-  75% { transform: translate(-1%, -1%); }
-  100% { transform: translate(2%, 1%); }
-}
-
 /* ---------- labels ---------- */
 
 .labels {
@@ -2219,9 +2199,6 @@ body.is-paused .play-btn .icon-play {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
-  }
-  .grain {
-    animation: none;
   }
 }
 
