@@ -1,9 +1,10 @@
 import { allBodies, dom, moonObjects, planetObjects, rt, state } from '../core/state';
-import { applyViewOffset, computeGlobalPose, startFlight, targetViewShift } from '../camera/camera';
+import { applyViewOffset, computeGlobalPose, isCompactLayout, startFlight, targetViewShift } from '../camera/camera';
 import { closeModal, openModal, resetTime, syncOrbitSwitchUI, togglePause } from '../ui/hud';
 import { setOrbitFlags } from '../core/orbit';
 import { exitFocus, goBack, selectBody, setScaleMode } from './navigation';
 import { hideTooltip, pickAt, showTooltip } from './picking';
+import { isDetailPeek, setDetailPeek, syncDetailLayout, toggleDetailPeek } from '../ui/detail';
 
 let pointerDown: { x: number; y: number; t: number; id: number; moved: boolean } | null = null;
 let resizeTimer = 0;
@@ -95,7 +96,53 @@ export function bindUIEvents(): void {
   });
 
   dom.backBtn.addEventListener('click', goBack);
-  dom.detailClose.addEventListener('click', exitFocus);
+  // 关闭按钮：手机端展开时先「收起」到小卡片（仍聚焦该天体），已经收起时再点才返回全景；桌面端仍然直接返回
+  dom.detailClose.addEventListener('click', () => {
+    if (isCompactLayout() && !isDetailPeek()) {
+      setDetailPeek(true);
+      return;
+    }
+    exitFocus();
+  });
+
+  // 手机端详情抽屉：点「详情 / 收起」按钮切换；收起状态下点卡片任意非按钮区域也展开
+  dom.detailToggle.addEventListener('click', (event: MouseEvent) => {
+    event.stopPropagation();
+    toggleDetailPeek();
+  });
+  dom.detail.addEventListener('click', (event: MouseEvent) => {
+    if (!isDetailPeek()) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('button')) return;
+    setDetailPeek(false);
+  });
+
+  // 手机端详情抽屉：上滑展开、下滑收起（展开时需已滚到顶部）；不阻止默认滚动
+  let swipeStart: { x: number; y: number } | null = null;
+  dom.detail.addEventListener(
+    'touchstart',
+    (event: TouchEvent) => {
+      swipeStart = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+    },
+    { passive: true }
+  );
+  dom.detail.addEventListener(
+    'touchend',
+    (event: TouchEvent) => {
+      if (!swipeStart || event.changedTouches.length !== 1) {
+        swipeStart = null;
+        return;
+      }
+      const t = event.changedTouches[0];
+      const dx = t.clientX - swipeStart.x;
+      const dy = t.clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dy) < 44 || Math.abs(dy) < Math.abs(dx) * 1.4) return;
+      if (dy < 0 && isDetailPeek()) setDetailPeek(false);
+      else if (dy > 0 && !isDetailPeek() && dom.detailScroll.scrollTop <= 0) setDetailPeek(true);
+    },
+    { passive: true }
+  );
 
   dom.brandBtn.addEventListener('click', () => {
     if (state.focus) exitFocus();
@@ -186,6 +233,8 @@ export function bindUIEvents(): void {
 export function onResize(): void {
   const w = window.innerWidth;
   const h = window.innerHeight;
+
+  syncDetailLayout();
 
   rt.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   rt.renderer.setSize(w, h, false);

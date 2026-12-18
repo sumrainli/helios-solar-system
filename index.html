@@ -82,11 +82,18 @@
 
     <aside class="detail" id="detail" aria-live="polite" aria-hidden="true">
       <div class="detail-glow" id="detailGlow"></div>
+      <span class="detail-handle" aria-hidden="true"></span>
       <div class="detail-top">
         <p class="detail-kicker"><span id="detailIndex">03</span><i></i><span id="detailKind">行星</span></p>
-        <button id="detailClose" class="icon-close" type="button" aria-label="关闭详情并返回全景">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-        </button>
+        <div class="detail-tools">
+          <button id="detailToggle" class="detail-toggle" type="button" aria-expanded="false" aria-controls="detailScroll" aria-label="展开详情">
+            <span id="detailToggleText">详情</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <button id="detailClose" class="icon-close" type="button" aria-label="关闭详情并返回全景">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
       </div>
       <div class="detail-scroll" id="detailScroll">
         <div class="detail-title">

@@ -68,6 +68,7 @@ export function cacheDom(): void {
   const ids = [
     'loader', 'spaceWrap', 'space', 'labels', 'brandBtn', 'backBtn', 'hero', 'detail', 'detailGlow',
     'detailIndex', 'detailKind', 'detailClose', 'detailScroll', 'detailSymbol', 'detailName', 'detailEn',
+    'detailToggle', 'detailToggleText',
     'detailTag', 'detailDesc', 'detailHighlight', 'statsGrid', 'moonSection', 'moonCountLabel', 'moonList',
     'moonEmpty', 'parentCard', 'parentOrb', 'parentName', 'tooltip', 'dock', 'playBtn', 'speedRead',
     'simDate', 'simClock', 'speeds', 'resetTime', 'planetRail', 'aboutModal', 'aboutBtn', 'detailModel',

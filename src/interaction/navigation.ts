@@ -2,7 +2,7 @@ import { dom, state } from '../core/state';
 import { startScaleBlend } from '../core/orbit';
 import { MOON_EXIT_DURATION, setControlLimits, startFlight, startMoonExitFlight } from '../camera/camera';
 import { hideTooltip, updateFocusVisibility } from './picking';
-import { showDetail } from '../ui/detail';
+import { resetDetailPeek, showDetail } from '../ui/detail';
 import { updateLabelActive } from '../ui/labels';
 import { syncScaleSwitchUI, updateBackButton, updateDockActive } from '../ui/hud';
 import { prioritizeHiRes } from '../scene/textures';
@@ -47,6 +47,7 @@ export function exitFocus(): void {
   document.body.classList.remove('is-focus', 'has-detail');
   dom.detail.setAttribute('aria-hidden', 'true');
   dom.hero.setAttribute('aria-hidden', 'false');
+  resetDetailPeek(); // 下次打开详情默认从小卡片（收起）开始
 
   updateLabelActive(null);
   updateBackButton(null);

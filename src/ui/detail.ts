@@ -1,5 +1,6 @@
 import { SUN } from '../data/bodies';
-import { dom, moonObjects } from '../core/state';
+import { dom, moonObjects, state } from '../core/state';
+import { isCompactLayout } from '../camera/camera';
 import { formatNumber, hexToRgbString } from '../core/utils';
 import { hiResBadgeText, hiResStatusFor } from '../scene/highres';
 import type { Body } from '../types';
@@ -63,7 +64,7 @@ function setModelBadge(moonId: string): void {
   el.textContent = text;
 }
 
-export function showDetail(body: Body): void {
+function renderDetail(body: Body): void {
   resetDetailBlocks();
 
   if (body.type === 'star') {
@@ -214,4 +215,92 @@ export function showDetail(body: Body): void {
 /** 供事件委托使用：按 id 找到卫星对象 */
 export function findMoon(id: string) {
   return moonObjects.get(id);
+}
+
+
+/* ---------- 手机端的底部抽屉：收起为小卡片 / 展开完整内容 ---------- */
+
+/** 用户对紧凑布局详情面板的偏好：true = 收起（小卡片，默认），false = 展开（完整内容可滚动） */
+let detailPeek = true;
+let lastCompactLayout = isCompactLayout();
+
+function syncDetailToggle(): void {
+  const peek = dom.detail.classList.contains('is-peek');
+  const toggle = dom.detailToggle as HTMLButtonElement | null;
+  const label = dom.detailToggleText as HTMLElement | null;
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', peek ? 'false' : 'true');
+    toggle.setAttribute('aria-label', peek ? '展开详情' : '收起详情');
+  }
+  if (label) label.textContent = peek ? '详情' : '收起';
+  const close = dom.detailClose as HTMLButtonElement | null;
+  if (close) {
+    // 手机端展开状态下，× 是「收起」；收起状态（或桌面端）才是「关闭详情并返回全景」
+    const text = isCompactLayout() && !peek ? '收起介绍' : '关闭详情并返回全景';
+    close.setAttribute('aria-label', text);
+    close.setAttribute('title', text);
+  }
+}
+
+function paintDetailPeek(peek: boolean): void {
+  dom.detail.classList.toggle('is-peek', peek);
+  syncDetailToggle();
+}
+
+export function isDetailPeek(): boolean {
+  return dom.detail.classList.contains('is-peek');
+}
+
+/** 收起 / 展开（仅手机紧凑布局；桌面端始终完整显示） */
+export function setDetailPeek(peek: boolean, animate = true): void {
+  if (!isCompactLayout()) {
+    paintDetailPeek(false);
+    return;
+  }
+  detailPeek = peek;
+  if (isDetailPeek() === peek) {
+    syncDetailToggle();
+    return;
+  }
+  const el = dom.detail as HTMLElement;
+  const h0 = el.getBoundingClientRect().height;
+  paintDetailPeek(peek);
+  if (peek) dom.detailScroll.scrollTop = 0;
+  const h1 = el.getBoundingClientRect().height;
+  if (animate && !state.reducedMotion && Math.abs(h1 - h0) > 0.5) {
+    // 高度平滑过渡；动画结束后自动回到 auto 高度，不干扰后面的布局测量
+    el.animate(
+      [{ height: `${h0}px` }, { height: `${h1}px` }],
+      { duration: 340, easing: 'cubic-bezier(0.22, 0.75, 0.22, 1)' }
+    );
+  }
+}
+
+export function toggleDetailPeek(): void {
+  setDetailPeek(!isDetailPeek());
+}
+
+/** 窗口尺寸 / 方向变化后调用：离开紧凑布局强制展开，进入紧凑布局默认收起 */
+export function syncDetailLayout(): void {
+  const compact = isCompactLayout();
+  if (compact === lastCompactLayout) return;
+  lastCompactLayout = compact;
+  if (compact) {
+    detailPeek = true;
+    paintDetailPeek(true);
+  } else {
+    paintDetailPeek(false);
+  }
+}
+
+/** 退出聚焦后重置：下次打开详情默认从小卡片开始 */
+export function resetDetailPeek(): void {
+  detailPeek = true;
+  if (isCompactLayout()) paintDetailPeek(true);
+}
+
+export function showDetail(body: Body): void {
+  renderDetail(body);
+  // 桌面端始终完整显示；手机端按偏好（默认收起的小卡片）
+  paintDetailPeek(isCompactLayout() ? detailPeek : false);
 }
