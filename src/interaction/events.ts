@@ -117,15 +117,18 @@ export function bindUIEvents(): void {
     setDetailPeek(false);
   });
 
-  // 手机端详情抽屉：上滑展开、下滑收起（展开时需已滚到顶部）；不阻止默认滚动
-  let swipeStart: { x: number; y: number; scrollTop: number } | null = null;
+  // 手机端详情抽屉：上滑展开、下滑收起；不阻止默认滚动
+  // 收起条件：从顶部「小横条 / 标题区」开始下滑（文字滚到哪里都能收起），
+  // 或内容本来就在顶部时在滚动区里下滑；在滚到一半的正文里下滑只滚动、不收起
+  let swipeStart: { x: number; y: number; scrollTop: number; inScroll: boolean } | null = null;
   dom.detail.addEventListener(
     'touchstart',
     (event: TouchEvent) => {
-      // 记录手势开始时的滚动位置：只有「本来就在顶部」的下滑才算收起，滚动内容时不会误触
+      const target = event.target as Element | null;
+      const inScroll = !!(target && typeof target.closest === 'function' && target.closest('.detail-scroll'));
       swipeStart =
         event.touches.length === 1
-          ? { x: event.touches[0].clientX, y: event.touches[0].clientY, scrollTop: dom.detailScroll.scrollTop }
+          ? { x: event.touches[0].clientX, y: event.touches[0].clientY, scrollTop: dom.detailScroll.scrollTop, inScroll }
           : null;
     },
     { passive: true }
@@ -140,11 +143,11 @@ export function bindUIEvents(): void {
       const t = event.changedTouches[0];
       const dx = t.clientX - swipeStart.x;
       const dy = t.clientY - swipeStart.y;
-      const startedAtTop = swipeStart.scrollTop <= 0;
+      const canCollapse = !swipeStart.inScroll || swipeStart.scrollTop <= 0;
       swipeStart = null;
       if (Math.abs(dy) < 44 || Math.abs(dy) < Math.abs(dx) * 1.4) return;
       if (dy < 0 && isDetailPeek()) setDetailPeek(false);
-      else if (dy > 0 && !isDetailPeek() && startedAtTop) setDetailPeek(true);
+      else if (dy > 0 && !isDetailPeek() && canCollapse) setDetailPeek(true);
     },
     { passive: true }
   );
