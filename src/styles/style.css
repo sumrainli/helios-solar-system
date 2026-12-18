@@ -1942,7 +1942,7 @@ body.is-paused .play-btn .icon-play {
     bottom: 132px;
     left: 10px;
     width: auto;
-    max-height: min(25vh, 236px);
+    max-height: min(30vh, 280px);
     padding: 18px 19px 14px;
     border-radius: 22px;
     transform: translateY(22px) scale(0.985);
@@ -2168,7 +2168,7 @@ body.is-paused .play-btn .icon-play {
   }
   .detail {
     bottom: 130px;
-    max-height: 25vh;
+    max-height: 30vh;
   }
   .parent-go {
     font-size: 10px;
@@ -2187,7 +2187,7 @@ body.is-paused .play-btn .icon-play {
     margin-top: 14px;
   }
   .detail {
-    max-height: 25vh;
+    max-height: 30vh;
   }
 }
 
