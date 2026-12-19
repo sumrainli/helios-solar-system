@@ -161,9 +161,12 @@ button:focus-visible,
 .loader p {
   margin: 0;
   font-family: var(--serif-cn);
-  font-size: 17px;
-  letter-spacing: 0.24em;
+  font-size: 15px;
+  letter-spacing: 0.18em;
   color: var(--ink-soft);
+  text-align: center;
+  min-height: 1.4em;
+  transition: opacity 0.3s ease;
 }
 .loader span {
   font-family: var(--mono);
@@ -171,6 +174,58 @@ button:focus-visible,
   letter-spacing: 0.32em;
   color: var(--gold);
   opacity: 0.65;
+}
+.loader-progress {
+  position: relative;
+  width: min(58vw, 188px);
+  height: 2px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(235, 228, 214, 0.12);
+}
+/* 脚本还没开始跑的时候（只看到静态 HTML）：不确定态的流光扫过 */
+.loader-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, rgba(239, 194, 124, 0.9), transparent);
+  animation: loaderSweep 1.35s linear infinite;
+}
+.loader-progress.is-determined::after {
+  display: none;
+}
+.loader-bar {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(239, 194, 124, 0.5), var(--gold) 60%, #fff0cc);
+  box-shadow: 0 0 10px rgba(239, 194, 124, 0.5);
+  transition: width 0.35s cubic-bezier(0.22, 0.75, 0.22, 1);
+}
+.loader-count {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  margin-top: 7px;
+  font-family: var(--mono);
+  color: rgba(239, 194, 124, 0.82);
+}
+.loader-count b {
+  min-width: 1.9em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.loader-count em {
+  font-size: 9px;
+  font-style: normal;
+  opacity: 0.7;
 }
 body.loaded .loader {
   opacity: 0;
@@ -181,6 +236,14 @@ body.loaded .loader {
 @keyframes loaderSpin {
   to {
     transform: rotate(360deg);
+  }
+}
+@keyframes loaderSweep {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(270%);
   }
 }
 

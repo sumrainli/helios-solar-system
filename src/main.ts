@@ -14,6 +14,7 @@ import { initHiddenLabels, updateLabels } from './ui/labels';
 import { buildDock, syncOrbitSwitchUI, updateTimeUI } from './ui/hud';
 import { updateFocusVisibility } from './interaction/picking';
 import { bindCanvasEvents, bindUIEvents, onResize } from './interaction/events';
+import { getLoaderPercent, setLoaderProgress } from './ui/loader';
 
 declare global {
   interface Window {
@@ -62,14 +63,20 @@ function loop(now: number): void {
 }
 
 async function init(): Promise<void> {
+  // 进度：0–6 初始化，6–90 贴图（32 张逐张计数），90–99 组装场景，首帧渲染后 100
+  setLoaderProgress(2, '正在点亮恒星', 'IGNITING THE SUN');
   cacheDom();
   setupRenderer();
   buildDock();
   syncOrbitSwitchUI();
   bindCanvasEvents();
   bindUIEvents();
+  setLoaderProgress(6, '正在载入行星贴图 0 / 32', 'LOADING TEXTURES');
 
-  rt.textures = await loadTextures();
+  rt.textures = await loadTextures((done, total) => {
+    setLoaderProgress(6 + 84 * (done / total), `正在载入行星贴图 ${done} / ${total}`, 'LOADING TEXTURES');
+  });
+  setLoaderProgress(92, '正在组装太阳系', 'ASSEMBLING THE SOLAR SYSTEM');
   buildSolarSystem();
   applyScaleBlend(); // 初始尺度：观测压缩（含小行星的略微放大）
   initHiddenLabels();
@@ -78,10 +85,11 @@ async function init(): Promise<void> {
   const days = (state.simTime - J2000_MS) / STARDATE_MS;
   updateBodies(days);
   updateTimeUI();
+  setLoaderProgress(98, '正在校准轨道', 'CALIBRATING ORBITS');
 
   state.ready = true;
   onResize();
-  window.__HELIOS_DEBUG__ = { state, allBodies, planetObjects, camera: rt.camera };
+  window.__HELIOS_DEBUG__ = { state, allBodies, planetObjects, camera: rt.camera, getLoaderPercent };
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) lastFrame = 0;
@@ -95,6 +103,7 @@ async function init(): Promise<void> {
   window.requestAnimationFrame(loop);
   window.requestAnimationFrame(() => {
     window.requestAnimationFrame(() => {
+      setLoaderProgress(100, '已就绪', 'READY');
       document.body.classList.add('loaded');
     });
   });

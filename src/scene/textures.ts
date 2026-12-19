@@ -76,19 +76,37 @@ function configure(tex: THREE.Texture, key: string): THREE.Texture {
   return tex;
 }
 
-export async function loadTextures(): Promise<Record<string, THREE.Texture | null>> {
+export async function loadTextures(
+  onProgress?: (loaded: number, total: number) => void
+): Promise<Record<string, THREE.Texture | null>> {
   const base = import.meta.env.BASE_URL;
   const loader = new THREE.TextureLoader();
   maxAnisotropy = Math.min(rt.renderer.capabilities.getMaxAnisotropy(), 8);
   const entries = Object.entries(TEXTURE_FILES) as [string, string][];
+  const total = entries.length;
+  let done = 0;
+  onProgress?.(0, total);
   const results = await Promise.allSettled(
-    entries.map(([, file]) => loader.loadAsync(`${base}${file}`))
+    entries.map(([key, file]) =>
+      loader.loadAsync(`${base}${file}`).then((tex) => {
+        configure(tex, key);
+        // 解码完成就立即上传到 GPU：进度条能把这一步也算进去，首帧也不会被 32 次上传拖慢
+        try {
+          rt.renderer.initTexture(tex);
+        } catch {
+          /* 上传失败时 Three 会在首次渲染时自行重试 */
+        }
+        done += 1;
+        onProgress?.(done, total);
+        return tex;
+      })
+    )
   );
   const loaded: Record<string, THREE.Texture | null> = {};
   results.forEach((result, i) => {
     const key = entries[i][0];
     if (result.status === 'fulfilled') {
-      loaded[key] = configure(result.value, key);
+      loaded[key] = result.value;
     } else {
       console.warn(`[HELIOS] texture failed: ${key}`, result.reason);
       loaded[key] = null;

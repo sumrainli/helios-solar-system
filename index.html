@@ -15,8 +15,12 @@
     <div id="loader" class="loader" aria-live="polite">
       <div class="loader-inner">
         <div class="loader-orbit"><i></i><b></b></div>
-        <p>正在校准轨道</p>
-        <span>CALIBRATING ORBITS</span>
+        <p id="loaderText">正在校准轨道</p>
+        <span id="loaderSub">CALIBRATING ORBITS</span>
+        <div class="loader-progress" id="loaderProgress" role="progressbar" aria-label="载入进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <i class="loader-bar" id="loaderBar"></i>
+        </div>
+        <div class="loader-count"><b id="loaderPercent">0</b><em>%</em></div>
       </div>
     </div>
 
