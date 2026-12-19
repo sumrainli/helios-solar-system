@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import { planetObjects, rt, state } from '../core/state';
 
-/** public/textures 下的基础贴图（行星 2K / 冥王星 2K / 卫星实拍地图；相对 BASE_URL，dev 与 build 都可用） */
+/** public/textures 下的基础贴图（行星 2K → WebP / 冥王星 2K / 卫星实拍地图；相对 BASE_URL，dev 与 build 都可用） */
 const TEXTURE_FILES = {
-  mercury: 'textures/2k_mercury.jpg',
-  venus: 'textures/2k_venus_atmosphere.jpg',
-  earth: 'textures/2k_earth_daymap.jpg',
-  earthClouds: 'textures/earth_clouds_alpha.png',
-  moon: 'textures/2k_moon.jpg',
-  mars: 'textures/2k_mars.jpg',
-  jupiter: 'textures/2k_jupiter.jpg',
-  saturn: 'textures/2k_saturn.jpg',
-  saturnRing: 'textures/2k_saturn_ring_alpha.png',
-  uranus: 'textures/2k_uranus.jpg',
-  neptune: 'textures/2k_neptune.jpg',
+  mercury: 'textures/2k_mercury.webp',
+  venus: 'textures/2k_venus_atmosphere.webp',
+  earth: 'textures/2k_earth_daymap.webp',
+  earthClouds: 'textures/earth_clouds_alpha.webp',
+  moon: 'textures/2k_moon.webp',
+  mars: 'textures/2k_mars.webp',
+  jupiter: 'textures/2k_jupiter.webp',
+  saturn: 'textures/2k_saturn.webp',
+  saturnRing: 'textures/2k_saturn_ring_alpha.webp',
+  uranus: 'textures/2k_uranus.webp',
+  neptune: 'textures/2k_neptune.webp',
   pluto: 'textures/pluto.webp',
   charon: 'textures/charon.webp',
   // 小卫星实拍地图（NASA 3D Resources / USGS Astrogeology，等距圆柱投影，已转 1024×512 WebP）
