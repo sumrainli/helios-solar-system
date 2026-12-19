@@ -11,6 +11,7 @@
 - 首屏基础贴图全部为 WebP（2K 行星贴图 Q82：4.57 MB → 1.66 MB；连同卫星地图共 32 张、约 2.94 MB，较原来的 5.85 MB 减半）
 - 卫星贴图：全部 21 颗主要卫星都使用 NASA 3D Resources / USGS Astrogeology 的实拍等距圆柱地图（已转 1024×512 WebP 放在 `public/textures/moons/`）；旅行者号只拍摄了天卫、海卫一部分表面，未拍摄区域用平均色调加轻微噪声平滑填补（与多数公开球体贴图的做法一致），不做假地形
 - 贴图与模型放在 `public/`（贴图全部在启动时加载，NASA 高精度模型聚焦时才加载）
+- PWA：`manifest.webmanifest` + 自研 Service Worker（构建时由 `vite.config.ts` 自动生成 `dist/sw.js` 并注入预缓存清单与内容哈希版本号）——可安装到桌面 / 主屏幕，首屏资源离线可用
 - 加载页进度条：脚本尚未下载完时显示流光动画；初始化后 0–6% 为引擎准备，6–90% 按 32 张贴图逐张计数（文案「正在载入行星贴图 12 / 32」），92–98% 组装场景，首帧渲染后到 100% 并淡出。每张贴图解码后立即 `initTexture` 上传 GPU，进度包含这一步、首帧也不卡
 
 ## 快速开始
@@ -29,6 +30,8 @@ npm run preview    # 预览 dist/（同样在 4173 端口）
 ```
 ├─ index.html
 ├─ public/
+│  ├─ icons/             PWA 图标（192 / 512 / maskable-512 / apple-touch-icon 180）
+│  ├─ manifest.webmanifest  PWA 清单（standalone 全屏、暗色主题）
 │  ├─ textures/          2K WebP 基础贴图 + hi_*.webp 高分辨率贴图（8K / 4K）
 │  └─ models/            按需加载的 NASA 高精度模型（moon / phobos / deimos / pluto / charon）
 ├─ src/
@@ -55,6 +58,9 @@ npm run preview    # 预览 dist/（同样在 4173 端口）
 │  │  ├─ detail.ts       详情面板
 │  │  ├─ loader.ts       加载页进度条
 │  │  └─ hud.ts          时间轴、实时与三档流速、行星索引、说明弹窗
+│  ├─ pwa/
+│  │  ├─ register.ts     Service Worker 注册（仅生产构建）
+│  │  └─ sw.template.js  Service Worker 模板（构建时注入版本号与预缓存清单）
 │  ├─ interaction/
 │  │  ├─ picking.ts      射线拾取、tooltip、聚焦可见性
 │  │  ├─ navigation.ts   选中 / 返回 / 尺度切换
@@ -79,6 +85,21 @@ npm run preview    # 预览 dist/（同样在 4173 端口）
 - 加载完成后，模型会归一化到该天体的视觉半径并挂到原来的位置（卫星挂轨道节点、行星挂自转倾角组），低精度球体隐藏。
 - 加载失败时自动回退为程序化球体，不影响其余功能。
 - 其余卫星保持程序化球体 + 程序化贴图，不占用带宽。
+
+## PWA（可安装 / 离线）
+
+- `public/manifest.webmanifest`：`display: standalone`（独立窗口全屏启动）、`theme_color / background_color` 为站点深色、`start_url: "./"`（相对路径，子目录部署也可用）；图标 192 / 512 / maskable-512（内容缩在安全区内）+ `apple-touch-icon` 180
+- `index.html`：`apple-mobile-web-app-*` meta（iOS 主屏幕全屏、黑色状态栏）；图标与 manifest 用根路径引用，Vite 构建时自动改写为 `./…`
+- `dist/sw.js` 由 `vite.config.ts` 的 `heliosServiceWorker()` 在构建结束时生成：
+  - **预缓存 44 个文件（约 3.98 MB）**：`index.html`、manifest、图标、`assets/*`（JS/CSS/字体）、32 张 2K 基础贴图；`hi_*.webp`（8K/4K）与 `models/*.glb` 太大不预缓存
+  - **版本号** = SW 模板 + 全部预缓存文件内容的 SHA-256 前 10 位（`helios-xxxxxxxxxx`），每次发布自动变化；激活时清理旧版本缓存
+  - **导航请求**：网络优先（拿到最新 HTML），断网回退到预缓存的 `index.html`
+  - **静态资源**：缓存优先；未预缓存的 `hi_*.webp`、`models/*.glb` 首次取回后进入 `helios-runtime` 运行时缓存（最多 64 条），之后离线也能看高精度贴图 / 模型
+  - 缓存响应写入前去掉 `Vary` 头、匹配时 `ignoreVary`（Vite preview 的 `Vary: Origin` 会让模块脚本 `crossorigin` 请求匹配失败）
+  - 安装时只有 `index.html` 强制 `cache: 'reload'`，其余走 HTTP 缓存，首次访问不会被重复下载 4 MB
+  - `skipWaiting` + `clients.claim` 即时接管；`updateViaCache: 'none'` 让浏览器每次都向网络确认 `sw.js` 是否更新
+  - 只在生产构建注册（`import.meta.env.PROD`），dev 模块请求（`/src/`、`/node_modules/`、`/@…`）不拦截
+- 安装方式：Chrome / Edge 地址栏「安装」图标或菜单「安装应用」；Android Chrome 菜单「添加到主屏幕」；iOS Safari 分享 → 「添加到主屏幕」
 
 ## 数据与许可
 

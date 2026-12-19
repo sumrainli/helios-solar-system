@@ -1,0 +1,36 @@
+{
+  "name": "HELIOS · 太阳系观测仪",
+  "short_name": "太阳系观测仪",
+  "description": "可交互的 3D 太阳系：以真实轨道周期运行八大行星、冥王星与二十一颗主要卫星，在同一颗恒星的光里明暗交替。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#03050a",
+  "theme_color": "#04060b",
+  "categories": ["education", "entertainment", "astronomy"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

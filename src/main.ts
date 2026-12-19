@@ -15,6 +15,7 @@ import { buildDock, syncOrbitSwitchUI, updateTimeUI } from './ui/hud';
 import { updateFocusVisibility } from './interaction/picking';
 import { bindCanvasEvents, bindUIEvents, onResize } from './interaction/events';
 import { getLoaderPercent, setLoaderProgress } from './ui/loader';
+import { registerServiceWorker } from './pwa/register';
 
 declare global {
   interface Window {
@@ -108,6 +109,8 @@ async function init(): Promise<void> {
     });
   });
 }
+
+registerServiceWorker();
 
 init().catch((error) => {
   console.error('[HELIOS] failed to initialise', error);
