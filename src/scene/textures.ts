@@ -142,57 +142,114 @@ function swapTexture(key: string, tex: THREE.Texture): void {
   }
 }
 
+/**
+ * 小屏 / 低配设备（手机）的按需贴图：聚焦某颗行星时才加载它的 4K 版。
+ *  - 地球 / 火星 / 水星：从 8K 源图重采样到 4096×2048（WebP）
+ *  - 云层：2048×1024 带 alpha
+ *  - 木星 / 土星 / 金星 / 冥王星本身上限就是 4K，直接复用
+ * 8K 贴图在手机上显存与解码都太重，所以手机端不加载 8K。
+ */
+export const MOBILE_HI_FILES: Record<string, string> = {
+  earth: 'textures/hi4_earth.webp',
+  earthClouds: 'textures/hi4_earth_clouds.webp',
+  mars: 'textures/hi4_mars.webp',
+  mercury: 'textures/hi4_mercury.webp',
+  jupiter: 'textures/hi_jupiter.webp',
+  saturn: 'textures/hi_saturn.webp',
+  saturnRing: 'textures/hi_saturn_ring.webp',
+  venus: 'textures/hi_venus.webp',
+  pluto: 'textures/hi_pluto.webp',
+};
+
+function isSmallOrLowPower(): boolean {
+  const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 700;
+  const lowPower = (navigator.hardwareConcurrency || 8) <= 4;
+  return smallScreen || lowPower;
+}
+
 let queue: string[] | null = null;
 let upgrading = false;
+/** 手机 / 低配：不后台全量升级，改成「聚焦哪颗就加载哪颗的 4K 版」 */
+const onDemand = isSmallOrLowPower();
+const upgraded = new Set<string>();
+const pending = new Set<string>();
+let onDemandChain: Promise<void> = Promise.resolve();
 
-/** 聚焦某颗行星时，把它（和它的环/云层）的高分辨率贴图提到队列最前 */
+const settle = () => new Promise<void>((resolve) => window.setTimeout(resolve, 60));
+// 相机飞行 / 拖拽期间不换贴图：解码与上传会占用主线程几十到上百毫秒，撞上飞行动画就会“一抽一抽”
+const waitUntilQuiet = async (): Promise<void> => {
+  while (state.flying || state.dragging) await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
+};
+
+async function loadAndSwap(key: string, mobile: boolean): Promise<void> {
+  if (upgraded.has(key)) return;
+  const file = mobile ? MOBILE_HI_FILES[key] || HI_RES_FILES[key] : HI_RES_FILES[key];
+  if (!file) return;
+  const base = import.meta.env.BASE_URL;
+  const loader = new THREE.TextureLoader();
+  try {
+    const tex = await loader.loadAsync(`${base}${file}`);
+    // 解码完成时如果正好在飞行，等飞行结束再换上去（上传会让一帧卡住）
+    await waitUntilQuiet();
+    configure(tex, key);
+    swapTexture(key, tex);
+    upgraded.add(key);
+  } catch (error) {
+    console.warn(`[HELIOS] hi-res texture failed: ${key}`, error);
+  }
+  // 每换一张让出一帧，避免和交互、动画抢时间
+  await settle();
+}
+
+/**
+ * 聚焦某颗行星时调用：
+ *  - 桌面：把它（和它的环/云层）的高分辨率贴图提到后台升级队列最前；
+ *  - 手机 / 低配：排队加载它的 4K 版（只加载这一颗，不加载其他行星，也不加载 8K）。
+ */
 export function prioritizeHiRes(planetId: string): void {
-  if (!queue || !queue.length) return;
+  if (!planetId) return;
   const keys = PLANET_TEXTURE_KEYS[planetId] || [planetId];
+
+  if (queue && queue.length) {
+    keys.forEach((key) => {
+      const i = queue!.indexOf(key);
+      if (i > 0) {
+        queue!.splice(i, 1);
+        queue!.unshift(key);
+      }
+    });
+    return;
+  }
+
+  if (!onDemand) return;
   keys.forEach((key) => {
-    const i = queue!.indexOf(key);
-    if (i > 0) {
-      queue!.splice(i, 1);
-      queue!.unshift(key);
-    }
+    if (!HI_RES_FILES[key] || upgraded.has(key) || pending.has(key)) return;
+    pending.add(key);
+    onDemandChain = onDemandChain
+      .then(() => loadAndSwap(key, true))
+      .then(() => {
+        pending.delete(key);
+      })
+      .catch(() => {
+        pending.delete(key);
+      });
   });
 }
 
 /**
  * 首屏用 2K 贴图快速出图，随后在后台逐张换成高分辨率贴图；
- * 小屏或低配设备直接跳过，保持 2K 以节省显存与流量。
+ * 小屏或低配设备不后台全量升级：改为聚焦时按需加载 4K 贴图（见 prioritizeHiRes），节省显存与流量。
  */
 export async function upgradeTextures(): Promise<void> {
-  if (upgrading) return;
-  const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 700;
-  const lowPower = (navigator.hardwareConcurrency || 8) <= 4;
-  if (smallScreen || lowPower) return;
-
+  if (upgrading || onDemand) return;
   upgrading = true;
   queue = Object.keys(HI_RES_FILES);
-  const base = import.meta.env.BASE_URL;
-  const loader = new THREE.TextureLoader();
-
-  const settle = () => new Promise((resolve) => window.setTimeout(resolve, 60));
-  // 相机飞行 / 拖拽期间不换贴图：8K 贴图解码与上传会占用主线程上百毫秒，正好撞上飞行动画就会“一抽一抽”
-  const waitUntilQuiet = async () => {
-    while (state.flying || state.dragging) await new Promise((resolve) => window.setTimeout(resolve, 120));
-  };
 
   while (queue.length) {
     await waitUntilQuiet();
     const key = queue.shift()!;
-    try {
-      const tex = await loader.loadAsync(`${base}${HI_RES_FILES[key]}`);
-      // 解码完成时如果正好在飞行，等飞行结束再换上去（上传 8K 贴图会让一帧卡住）
-      await waitUntilQuiet();
-      configure(tex, key);
-      swapTexture(key, tex);
-    } catch (error) {
-      console.warn(`[HELIOS] hi-res texture failed: ${key}`, error);
-    }
-    // 每换一张让出一帧，避免和交互、动画抢时间
-    await settle();
+    await loadAndSwap(key, false);
   }
+  queue = null;
   upgrading = false;
 }

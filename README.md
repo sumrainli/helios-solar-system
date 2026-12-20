@@ -7,7 +7,7 @@
 - **Vite 8** + **TypeScript**（严格模式，`tsc --noEmit` 参与构建）
 - **Three.js r169**（WebGL2，npm 依赖）
 - 原生 TS 操作 HUD（DOM 覆盖层），不引入前端框架
-- 贴图分级：首屏用 2K 贴图快速出图，随后后台逐张升级到高分辨率（水星 / 地球 / 火星 8K，金星 / 木星 / 土星 4K，土星环 8K，地球云层 4K，冥王星 4K）；聚焦某颗行星时其贴图会插队加载
+- 贴图分级：首屏用 2K 贴图快速出图。桌面端随后后台逐张升级到高分辨率（水星 / 地球 / 火星 8K，金星 / 木星 / 土星 4K，土星环 8K，地球云层 4K，冥王星 4K），聚焦某颗行星时其贴图会插队加载；**手机 / 低配设备不后台全量升级，改为聚焦时按需加载该行星的 4K 贴图**（`hi4_*.webp`：地球/火星/水星从 8K 源重采样到 4096×2048，云层 2048×1024 带 alpha；木星/土星/金星/冥王星本身即 4K 直接复用），不加载 8K 以节省显存与流量
 - 首屏基础贴图全部为 WebP（2K 行星贴图 Q92 + method 6：4.57 MB → 2.8 MB；带 alpha 的土星环与云层无损。原先试过 Q82，体积更小但把木星/土星云带的细节抹平了，已改回 Q92；连同卫星地图共 32 张、约 4.09 MB）
 - 卫星贴图：全部 21 颗主要卫星都使用 NASA 3D Resources / USGS Astrogeology 的实拍等距圆柱地图（已转 1024×512 WebP 放在 `public/textures/moons/`）；旅行者号只拍摄了天卫、海卫一部分表面，未拍摄区域用平均色调加轻微噪声平滑填补（与多数公开球体贴图的做法一致），不做假地形
 - 贴图与模型放在 `public/`（贴图全部在启动时加载，NASA 高精度模型聚焦时才加载）
@@ -32,7 +32,7 @@ npm run preview    # 预览 dist/（同样在 4173 端口）
 ├─ public/
 │  ├─ icons/             PWA 图标（192 / 512 / maskable-512 / apple-touch-icon 180）
 │  ├─ manifest.webmanifest  PWA 清单（standalone 全屏、暗色主题）
-│  ├─ textures/          2K WebP 基础贴图 + hi_*.webp 高分辨率贴图（8K / 4K）
+│  ├─ textures/          2K WebP 基础贴图 + hi_*.webp 桌面高分辨率（8K/4K）+ hi4_*.webp 手机按需 4K
 │  └─ models/            按需加载的 NASA 高精度模型（moon / phobos / deimos / pluto / charon）
 ├─ src/
 │  ├─ main.ts            入口：初始化、主循环
@@ -91,10 +91,10 @@ npm run preview    # 预览 dist/（同样在 4173 端口）
 - `public/manifest.webmanifest`：`display: standalone`（独立窗口全屏启动）、`theme_color / background_color` 为站点深色、`start_url: "./"`（相对路径，子目录部署也可用）；图标 192 / 512 / maskable-512（内容缩在安全区内）+ `apple-touch-icon` 180
 - `index.html`：`apple-mobile-web-app-*` meta（iOS 主屏幕全屏、黑色状态栏）；图标与 manifest 用根路径引用，Vite 构建时自动改写为 `./…`
 - `dist/sw.js` 由 `vite.config.ts` 的 `heliosServiceWorker()` 在构建结束时生成：
-  - **预缓存 44 个文件（约 3.98 MB）**：`index.html`、manifest、图标、`assets/*`（JS/CSS/字体）、32 张 2K 基础贴图；`hi_*.webp`（8K/4K）与 `models/*.glb` 太大不预缓存
+  - **预缓存 44 个文件（约 5.1 MB）**：`index.html`、manifest、图标、`assets/*`（JS/CSS/字体）、32 张 2K 基础贴图；`hi_*.webp` / `hi4_*.webp`（8K/4K 与手机按需 4K）与 `models/*.glb` 太大不预缓存
   - **版本号** = SW 模板 + 全部预缓存文件内容的 SHA-256 前 10 位（`helios-xxxxxxxxxx`），每次发布自动变化；激活时清理旧版本缓存
   - **导航请求**：网络优先（拿到最新 HTML），断网回退到预缓存的 `index.html`
-  - **静态资源**：缓存优先；未预缓存的 `hi_*.webp`、`models/*.glb` 首次取回后进入 `helios-runtime` 运行时缓存（最多 64 条），之后离线也能看高精度贴图 / 模型
+  - **静态资源**：缓存优先；未预缓存的 `hi_*.webp`、`hi4_*.webp`、`models/*.glb` 首次取回后进入 `helios-runtime` 运行时缓存（最多 64 条），之后离线也能看高精度贴图 / 模型
   - 缓存响应写入前去掉 `Vary` 头、匹配时 `ignoreVary`（Vite preview 的 `Vary: Origin` 会让模块脚本 `crossorigin` 请求匹配失败）
   - 安装时只有 `index.html` 强制 `cache: 'reload'`，其余走 HTTP 缓存，首次访问不会被重复下载 4 MB
   - `skipWaiting` + `clients.claim` 即时接管；`updateViaCache: 'none'` 让浏览器每次都向网络确认 `sw.js` 是否更新

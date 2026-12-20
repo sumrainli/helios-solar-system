@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 /**
  * 构建结束后生成 dist/sw.js：
  *  - 预缓存首屏外壳：index.html、manifest、图标、assets（脚本 / 样式 / 字体）、32 张 2K 基础贴图；
- *  - hi_*.webp（8K/4K）与 models/*.glb 太大，不预缓存，由 SW 在首次请求时放进运行时缓存；
+ *  - hi_*.webp / hi4_*.webp（8K/4K 与手机端按需 4K）和 models/*.glb 太大，不预缓存，由 SW 在首次请求时放进运行时缓存；
  *  - VERSION 取预缓存文件内容的哈希，每次发布自动更新，旧缓存随之清掉。
  */
 function heliosServiceWorker(): Plugin {
@@ -62,8 +62,8 @@ function shouldPrecache(path: string): boolean {
   if (path.startsWith('icons/')) return true;
   if (path.startsWith('assets/')) return true;
   if (path.startsWith('textures/moons/')) return true;
-  // 2K 基础贴图；高分辨率升级版（hi_*.webp）留给运行时按需缓存
-  return /^textures\/[^/]+\.webp$/.test(path) && !path.split('/').pop()!.startsWith('hi_');
+  // 2K 基础贴图；高分辨率升级版（hi_*.webp 与手机端按需 4K 的 hi4_*.webp）留给运行时按需缓存
+  return /^textures\/[^/]+\.webp$/.test(path) && !/^hi4?_/.test(path.split('/').pop()!);
 }
 
 // 相对 base：dist/ 放到任意静态目录（含子路径）都能访问资源
