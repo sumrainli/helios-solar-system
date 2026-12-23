@@ -13,6 +13,7 @@ import { updateHighRes } from './scene/highres';
 import { initHiddenLabels, updateLabels } from './ui/labels';
 import { buildDock, syncOrbitSwitchUI, updateTimeUI } from './ui/hud';
 import { updateFocusVisibility } from './interaction/picking';
+import { selectBody } from './interaction/navigation';
 import { bindCanvasEvents, bindUIEvents, onResize } from './interaction/events';
 import { getLoaderPercent, setLoaderProgress } from './ui/loader';
 import { registerServiceWorker } from './pwa/register';
@@ -106,6 +107,14 @@ async function init(): Promise<void> {
     window.requestAnimationFrame(() => {
       setLoaderProgress(100, '已就绪', 'READY');
       document.body.classList.add('loaded');
+      // 静态档案页的深链：/?focus=earth / ?focus=moon 打开后直接聚焦该天体
+      const deepLink = new URLSearchParams(window.location.search).get('focus');
+      const body = deepLink ? allBodies.get(deepLink) : undefined;
+      if (body) {
+        window.setTimeout(() => {
+          if (!state.focus && !state.flying) selectBody(body);
+        }, 900);
+      }
     });
   });
 }

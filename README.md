@@ -121,6 +121,17 @@ npm run preview    # 预览 dist/（同样在 4173 端口）
 - 空格暂停 / 继续
 - 聚焦行星后，通过详情面板的卫星胶囊切换卫星
 
+## SEO（搜索引擎收录）
+
+- 首页 `<head>`：`canonical`、`keywords`、`robots`、`og:*`、`twitter:card`、`JSON-LD`（WebApplication）；`<title>` 保持“太阳系观测仪 · HELIOS”不变；`<noscript>` 里放了文字版天体图鉴入口（仅禁用 JS 时可见）
+- 构建时自动生成静态档案页（纯 HTML、不依赖 JS，供百度等搜索引擎抓取）：
+  - `/bodies/` 天体图鉴目录；`/sun/` 太阳；`/planets/<id>/`（水星…海王星、冥王星）；`/moons/<id>/`（21 颗主要卫星），共 32 页
+  - 每页含 `title`、`description`、`canonical`、`JSON-LD`、数据表（直径 / 公转 / 自转 / 倾角 / 偏心率…）、简介、主要卫星链接和「在 3D 太阳系观测仪中查看 →」（`/?focus=<id>` 深链，打开即聚焦该天体）
+  - 数据直接复用 `src/data/bodies.ts`（脚本 `scripts/seo-pages.mjs` 用 Vite 库模式把数据模块编成临时 ESM 载入），与 3D 应用同源
+- `public/robots.txt`（声明 Sitemap 地址）+ 构建生成的 `dist/sitemap.xml`（33 个 URL：首页 + 32 个静态页）
+- `npm run build` = `tsc --noEmit && vite build && node scripts/seo-pages.mjs`；`npm run seo` 可单独重生成静态页与 sitemap
+- 静态页不进 Service Worker 预缓存（仍是 44 个首屏文件），不影响主站加载
+
 ## 手机适配
 
 - 断点：竖屏 `max-width: 820px`；手机横屏 `(orientation: landscape) and (max-height: 520px)`（与 JS 的 `isCompactLayout()` 一致）
