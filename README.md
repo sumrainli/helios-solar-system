@@ -132,6 +132,12 @@ npm run preview    # 预览 dist/（同样在 4173 端口）
 - `npm run build` = `tsc --noEmit && vite build && node scripts/seo-pages.mjs`；`npm run seo` 可单独重生成静态页与 sitemap
 - 静态页不进 Service Worker 预缓存（仍是 44 个首屏文件），不影响主站加载
 
+### 百度普通收录 · API 主动推送
+
+- `scripts/baidu-push.mjs`：读取 `dist/sitemap.xml`（没有则读线上 sitemap），按优先级（首页 → 行星 → 太阳 / 图鉴 → 卫星）把**还没推过**的 URL 推给百度普通收录 API；每日配额用完（`{"error":400,"message":"over quota"}`）会自动停下，第二天继续。已推记录在 `.baidu-push-state.json`（只有 URL 和日期，无敏感信息）；`--dry-run` 可先看会推什么
+- token 不进代码：本地读环境变量 `BAIDU_PUSH_TOKEN` 或 `.baidu-token` 文件（已 gitignore）；线上用 GitHub Actions Secret `BAIDU_PUSH_TOKEN`
+- `.github/workflows/baidu-push.yml`：每天北京时间 09:07 自动推送（`workflow_dispatch` 可手动触发），推送状态用 Actions 缓存跨次保留
+
 ## 手机适配
 
 - 断点：竖屏 `max-width: 820px`；手机横屏 `(orientation: landscape) and (max-height: 520px)`（与 JS 的 `isCompactLayout()` 一致）

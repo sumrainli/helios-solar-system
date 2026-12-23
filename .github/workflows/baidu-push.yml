@@ -1,0 +1,46 @@
+name: Baidu URL push
+
+# 每天把还没有主动推送过的 sitemap URL 交给百度普通收录 API（配额用完会自动停下，第二天继续）。
+# token 存在仓库 Secrets：Settings → Secrets and variables → Actions → BAIDU_PUSH_TOKEN
+on:
+  schedule:
+    - cron: '7 1 * * *' # 每天北京时间 09:07
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baidu-push
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # 推送状态（哪些 URL 已推过）用 Actions 缓存跨次保留；没有缓存时回退到仓库里的 .baidu-push-state.json
+      - name: Restore push state
+        uses: actions/cache/restore@v4
+        with:
+          path: .baidu-push-state.json
+          key: baidu-push-${{ github.run_id }}
+          restore-keys: |
+            baidu-push-
+
+      - name: Push URLs to Baidu
+        env:
+          BAIDU_PUSH_TOKEN: ${{ secrets.BAIDU_PUSH_TOKEN }}
+        run: node scripts/baidu-push.mjs
+
+      - name: Save push state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .baidu-push-state.json
+          key: baidu-push-${{ github.run_id }}

@@ -2,3 +2,6 @@ node_modules
 dist
 .DS_Store
 *.local
+
+# 本地百度推送 token（不入库；线上用 GitHub Actions Secret BAIDU_PUSH_TOKEN）
+.baidu-token
