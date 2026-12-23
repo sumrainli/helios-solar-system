@@ -71,7 +71,8 @@ function saveState(state) {
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date());
 
 async function pushBatch(urls, token) {
-  const url = `${ENDPOINT}?site=${encodeURIComponent(SITE)}&token=${encodeURIComponent(token)}`;
+  // 注意：site 参数不能做 URL 编码（百度不认 https%3A%2F%2F…，会返回 400 site init fail），按平台示例原样拼接
+  const url = `${ENDPOINT}?site=${SITE}&token=${encodeURIComponent(token)}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain' },
