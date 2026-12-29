@@ -122,6 +122,17 @@ export function targetViewShift(focus: Body | null): { x: number; y: number } {
   const w = window.innerWidth;
   const h = window.innerHeight;
 
+  // 收起原来的文字面板，沿用现有平滑偏移，不改动用户的旋转和缩放。
+  if (dom.timePanel && !dom.timePanel.hidden) {
+    if (!focus && !isCompactLayout()) return { x: -w * 0.065, y: 0 };
+    const panel = dom.timePanel.getBoundingClientRect();
+    const top = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+    if (isCompactLayout() && w <= h) {
+      return { x: 0, y: Math.round((h - top - panel.top) / 2) };
+    }
+    return { x: -Math.round(panel.right / 2), y: Math.round((h - top - dom.dock.getBoundingClientRect().top) / 2) };
+  }
+
   if (!isCompactLayout()) {
     // 桌面：沿用原来的水平偏移（左侧 hero / 右侧详情面板）
     if (focus) return { x: w >= 1260 ? w * 0.125 : w * 0.105, y: 0 };

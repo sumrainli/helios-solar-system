@@ -168,10 +168,39 @@
           <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5v14M15.5 5v14" /></svg>
           <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 18 12 8 18.5z" /></svg>
         </button>
-        <div class="time-read">
-          <div class="time-cap"><span>模拟时刻</span><i></i><b id="speedRead">实时 · 1 秒 / 秒</b></div>
-          <div class="time-date"><span id="simDate">----</span><span id="simClock">--:--:--</span></div>
-        </div>
+        <button class="time-read" id="timeToggle" type="button" aria-expanded="false" aria-controls="timePanel" title="时间穿梭" aria-label="时间穿梭">
+          <span class="time-cap"><span>时间穿梭</span><i></i><b id="speedRead">实时 · 1 秒 / 秒</b></span>
+          <span class="time-date"><span id="simDate">----</span><span id="simClock">--:--:--</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 10 5-5 5 5"/></svg>
+          </span>
+        </button>
+        <section id="timePanel" class="time-panel" aria-labelledby="timeTitle" hidden>
+          <div class="travel-head">
+            <h2 id="timeTitle">时间穿梭</h2>
+            <span>本地时间 · 1800 – 2050</span>
+            <button id="timeClose" type="button" aria-label="关闭时间穿梭">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
+          <form id="timeForm">
+            <input id="timeInput" type="datetime-local" required step="1" aria-label="本地日期和时间" />
+            <button type="submit">定位</button>
+          </form>
+          <div class="travel-row" role="group" aria-label="时间轴跨度">
+            <span>时间跨度</span>
+            <button type="button" data-span="1">24 小时</button>
+            <button type="button" data-span="365">1 年</button>
+            <button type="button" data-span="0">全部</button>
+          </div>
+          <input id="timeRange" type="range" step="1" aria-label="拖动选择模拟时刻" />
+          <div class="travel-limits"><span id="rangeStart"></span><span id="rangeEnd"></span></div>
+          <div class="travel-row" id="fastSpeeds" role="group" aria-label="每秒模拟时长"><span>每秒</span></div>
+          <div class="travel-row travel-play" role="group" aria-label="播放方向">
+            <button type="button" data-direction="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 2 3 8l9 6z"/></svg>倒放</button>
+            <button type="button" data-direction="1">正放<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 2 9 6-9 6z"/></svg></button>
+            <button type="button" id="timeNow">回到现在</button>
+          </div>
+        </section>
         <div class="speeds" id="speeds" role="group" aria-label="时间流速"></div>
         <button id="resetTime" class="reset-time" type="button" title="回到当前时刻" aria-label="回到当前时刻">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4 4.2v4.4h4.4" /></svg>
@@ -214,7 +243,8 @@
         <div class="modal-note">
           <p><b>全景导览</b> 火星与木星之间的暖色光点表示小行星带，海王星轨道外侧的冷色光点表示柯伊伯带。光点展示大致分布，数量、亮度和位置均为示意。银河背景也经过艺术化处理。</p>
           <p><b>动态效果</b> 太阳日珥、日冕与木星风暴采用加速演示，暂停时间可定格观看。地球云影和海面反光随光照变化，土星环的明暗取决于光照角度与环带疏密。</p>
-          <p><b>模拟范围</b> 「实时」跟随系统时间。行星位置按 JPL 近似轨道要素计算，建议在 1800–2050 年内观察。卫星按公转周期沿圆轨道运动，适合演示相对运动，不能据此预报日月食。</p>
+          <p><b>时间穿梭</b> 点击底栏日期，输入本地时间并点「定位」，或拖动时间轴定格画面。选好速度后可正放或倒放，点击「实时」回到现在。</p>
+          <p><b>模拟范围</b> 行星位置按 JPL 近似轨道要素计算，建议在 1800–2050 年内观察。卫星按公转周期沿圆轨道运动，适合演示相对运动，不能据此预报日月食。</p>
         </div>
         <div class="modal-credits">
           <span>数据 · NASA Planetary Fact Sheet / NASA Moon Pages / JPL 近似轨道要素（卫星计数截至 2026 年 8 月）</span>

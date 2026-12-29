@@ -1,3 +1,4 @@
+import { NORMAL_SPEED } from './time';
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Body, Flight, MoonBody, PlanetBody, StarBody } from '../types';
@@ -36,7 +37,7 @@ export interface AppState {
 export const state: AppState = {
   ready: false,
   simTime: Date.now(),
-  speed: 1 / 86400,
+  speed: NORMAL_SPEED,
   paused: false,
   realtime: true,
   useEcc: false,
@@ -71,7 +72,8 @@ export function cacheDom(): void {
     'detailToggle', 'detailToggleText',
     'detailTag', 'detailDesc', 'detailFoot', 'detailHighlight', 'statsGrid', 'moonSection', 'moonCountLabel', 'moonList',
     'moonEmpty', 'parentCard', 'parentOrb', 'parentName', 'tooltip', 'dock', 'playBtn', 'speedRead',
-    'simDate', 'simClock', 'speeds', 'resetTime', 'planetRail', 'aboutModal', 'aboutBtn', 'detailModel',
+    'timeToggle', 'timePanel', 'timeClose', 'timeForm', 'timeInput', 'timeRange', 'rangeStart', 'rangeEnd',
+    'fastSpeeds', 'timeNow', 'simDate', 'simClock', 'speeds', 'resetTime', 'planetRail', 'aboutModal', 'aboutBtn', 'detailModel',
   ];
   ids.forEach((id) => {
     dom[id] = document.getElementById(id);

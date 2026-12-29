@@ -101,7 +101,4 @@ export function updateBodies(days: number, dt = 0): void {
   }
 
   if (rt.sunMesh) rt.sunMesh.rotation.y = (TAU * days) / SUN.rotationDays;
-
-  // 位置更新完后再按当前相机距离补一次“最小屏幕尺寸”
-  applyPlanetScale();
 }

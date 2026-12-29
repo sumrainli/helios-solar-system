@@ -179,7 +179,7 @@ export function updateLabels(): void {
 
   // 手机上把文字面板（顶栏、底栏、hero、详情抽屉 / 返回键）也当作「已占用区域」：
   // 标签避让时不会躲进文字里，也不会从面板底下钻出来
-  if (isCompactLayout()) {
+  if (isCompactLayout() || !dom.timePanel.hidden) {
     const addUiRect = (el: Element | null, pad = 3): void => {
       if (!el) return;
       const r = el.getBoundingClientRect();
@@ -188,7 +188,10 @@ export function updateLabels(): void {
     };
     addUiRect(document.querySelector('.topbar'));
     addUiRect(dom.dock);
-    if (focus) {
+    if (!dom.timePanel.hidden) {
+      addUiRect(dom.timePanel);
+      if (focus) addUiRect(dom.backBtn);
+    } else if (focus) {
       addUiRect(dom.detail);
       addUiRect(dom.backBtn);
     } else {

@@ -1,6 +1,7 @@
 import { allBodies, dom, moonObjects, planetObjects, rt, state } from '../core/state';
 import { applyViewOffset, computeGlobalPose, isCompactLayout, startFlight, targetViewShift } from '../camera/camera';
-import { closeModal, openModal, resetTime, syncOrbitSwitchUI, togglePause } from '../ui/hud';
+import { closeTimePanel, togglePause } from '../ui/time';
+import { closeModal, openModal, syncOrbitSwitchUI } from '../ui/hud';
 import { setOrbitFlags } from '../core/orbit';
 import { exitFocus, goBack, selectBody, setScaleMode } from './navigation';
 import { hideTooltip, pickAt, showTooltip } from './picking';
@@ -79,9 +80,6 @@ export function bindCanvasEvents(): void {
 }
 
 export function bindUIEvents(): void {
-  dom.playBtn.addEventListener('click', togglePause);
-  dom.resetTime.addEventListener('click', resetTime);
-
   document.querySelectorAll<HTMLElement>('.scale-switch button').forEach((btn) => {
     btn.addEventListener('click', () => setScaleMode(btn.dataset.mode === 'real' ? 'real' : 'compact'));
   });
@@ -218,12 +216,15 @@ export function bindUIEvents(): void {
       if (dom.aboutModal.classList.contains('is-open')) {
         closeModal();
         dom.aboutBtn.focus({ preventScroll: true });
+      } else if (!dom.timePanel.hidden) {
+        closeTimePanel();
+        dom.timeToggle.focus({ preventScroll: true });
       } else if (state.focus) {
         goBack();
       }
     } else if (
       event.key === ' ' &&
-      !(event.target instanceof HTMLButtonElement) &&
+      !(event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement) &&
       !dom.aboutModal.classList.contains('is-open')
     ) {
       // 空格：暂停 / 继续（按钮聚焦时保留原生行为）

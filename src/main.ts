@@ -4,7 +4,7 @@ import './styles/style.css';
 import { J2000_MS } from './data/bodies';
 import { STARDATE_MS } from './core/constants';
 import { allBodies, cacheDom, planetObjects, rt, state } from './core/state';
-import { applyScaleBlend, updateBodies, updateScaleBlend } from './core/orbit';
+import { applyPlanetScale, applyScaleBlend, updateBodies, updateScaleBlend } from './core/orbit';
 import { updateCamera } from './camera/camera';
 import { setupRenderer } from './scene/setup';
 import { loadTextures, prepareSystemTextures } from './scene/textures';
@@ -13,7 +13,9 @@ import { updateSun } from './scene/sun';
 import { updateSky } from './scene/sky';
 import { updateHighRes } from './scene/highres';
 import { initHiddenLabels, updateLabels } from './ui/labels';
-import { buildDock, syncOrbitSwitchUI, updateTimeUI } from './ui/hud';
+import { tickClock } from './core/time';
+import { updateTimeUI } from './ui/time';
+import { buildDock, syncOrbitSwitchUI } from './ui/hud';
 import { updateFocusVisibility } from './interaction/picking';
 import { selectBody } from './interaction/navigation';
 import { bindCanvasEvents, bindUIEvents, onResize } from './interaction/events';
@@ -34,16 +36,14 @@ function loop(now: number): void {
   const dt = Math.min(rawDt, 0.08);
   lastFrame = now;
 
-  if (!state.paused) {
-    if (state.realtime) state.simTime = Date.now();
-    // 自定义速率按真实经过的时间推进（低帧率下不被动画的 dt 截断拖慢），上限 1 秒防止切后台回来跳太多
-    else state.simTime += Math.min(rawDt, 1) * STARDATE_MS * state.speed;
-  }
+  tickClock(state, rawDt);
   const days = (state.simTime - J2000_MS) / STARDATE_MS;
 
   updateScaleBlend(dt); // 尺度切换时平滑过渡轨道与太阳半径（需在 updateBodies 之前）
   updateBodies(days, dt);
   updateCamera(dt);
+  // 跨日期跳转时先让镜头跟上目标，避免用上一帧的距离放大行星。
+  applyPlanetScale();
   updateBelts(days);
   // 退出飞行全部结束后，再收掉途中保留的卫星系统（回到全景的隐藏状态）
   if (state.departing && !state.flying) {
@@ -88,6 +88,7 @@ async function init(): Promise<void> {
 
   const days = (state.simTime - J2000_MS) / STARDATE_MS;
   updateBodies(days);
+  applyPlanetScale();
   updateTimeUI();
   setLoaderProgress(98, '正在校准轨道', 'CALIBRATING ORBITS');
 
