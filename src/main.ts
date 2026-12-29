@@ -1,3 +1,5 @@
+import { initCompare, renderComparison } from './ui/compare';
+import { initJourneys, journeyDelta, updateJourneys } from './ui/journeys';
 import { restoreLink } from './ui/views';
 import { initQuality, monitorQuality } from './scene/quality';
 import { updateBelts } from './scene/belts';
@@ -44,7 +46,8 @@ function loop(now: number): void {
 
   updateScaleBlend(dt); // 尺度切换时平滑过渡轨道与太阳半径（需在 updateBodies 之前）
   updateBodies(days, dt);
-  updateCamera(dt);
+  updateJourneys(dt);
+  updateCamera(journeyDelta(dt,rawDt));
   // 跨日期跳转时先让镜头跟上目标，避免用上一帧的距离放大行星。
   applyPlanetScale();
   updateBelts(days);
@@ -68,6 +71,7 @@ function loop(now: number): void {
   updateHighRes();
   if (!state.immersive) updateLabels();
   rt.renderer.render(rt.scene, rt.camera);
+  if (document.querySelector("dialog[open]")) renderComparison(dt);
 }
 
 async function init(): Promise<void> {
@@ -86,6 +90,8 @@ async function init(): Promise<void> {
   });
   setLoaderProgress(92, '正在组装太阳系', 'ASSEMBLING THE SOLAR SYSTEM');
   buildSolarSystem();
+  initCompare();
+  initJourneys();
   applyScaleBlend(); // 初始尺度：观测压缩（含小行星的略微放大）
   initHiddenLabels();
   updateFocusVisibility(); // 全景初始状态：隐藏卫星对象与卫星轨道线

@@ -1,3 +1,4 @@
+import { journeyKey } from '../ui/journeys';
 import { initExplorer, lab } from '../ui/explorer';
 import { resizeRenderer } from '../scene/quality';
 import { allBodies, dom, moonObjects, planetObjects, rt, state } from '../core/state';
@@ -225,7 +226,7 @@ export function bindUIEvents(): void {
   });
 
   document.addEventListener('keydown', (event: KeyboardEvent) => {
-    if (lab().open) return;
+    if (lab().open || journeyKey(event)) return;
     if (handleObserveKey(event)) return;
     if (event.key === 'Escape') {
       if (dom.aboutModal.classList.contains('is-open')) {

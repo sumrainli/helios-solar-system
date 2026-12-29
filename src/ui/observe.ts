@@ -40,7 +40,7 @@ export function toggleTools(): void {
   else if (!saving) hideTools();
 }
 
-function setImmersive(on: boolean): void {
+export function setImmersive(on: boolean): void {
   if (on === state.immersive || !state.ready) return;
   if (!on && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   session++;

@@ -52,3 +52,29 @@
  .lab-row,.choices{gap:6px}
  #explorer h2{font-size:22px}
 }
+#compareStage {height:clamp(112px,22vh,200px);background:radial-gradient(ellipse,#17223477,transparent 72%);overflow:hidden}
+#chosen,#route {display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#explorer #chosen button{padding:5px 9px;font-size:12px}
+#explorer #chosen button:disabled{opacity:1}
+.dim, #compareTable small{font:11px var(--sans);color:var(--muted)}
+#explorer input[type=range]{accent-color:var(--gold);padding:0}
+.table-wrap{overflow:auto;max-height:34vh;margin-top:14px}
+#compareTable{width:100%;text-align:right;border-collapse:collapse;white-space:nowrap;font-size:12px}
+#compareTable :is(td,th){padding:9px 10px;border-bottom:1px solid var(--line-soft)}
+#compareTable td{font:12px var(--mono);color:var(--ink-soft)}
+#compareTable th{font-weight:400;text-align:left}
+#compareTable thead th{text-align:right;color:var(--gold);position:sticky;top:0;background:#111622}
+#compareTable th:first-child{text-align:left;position:sticky;left:0;background:#111622}
+#compareTable thead th:first-child{z-index:1}
+.readout,#route{margin:20px 0;padding:24px 18px;background:#0003;border:1px solid var(--line-soft);border-radius:17px}
+.readout strong{font:clamp(17px,4vw,29px) var(--mono);color:var(--gold-soft)}
+#route {gap:16px}
+#route span{font-size:12px;display:flex;align-items:center;gap:7px}
+#route span::before{content:'';width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 25%,var(--c),#161820);box-shadow:0 0 12px color-mix(in srgb,var(--c) 35%,transparent)}
+#journey {position:fixed;z-index:35;bottom:4%;left:50%;transform:translateX(-50%);width:min(94%,590px);text-align:center;text-shadow:0 2px 6px black;background:linear-gradient(transparent,#04060ba8);padding:10px;border-radius:20px}
+#journey small{color:var(--gold-soft);font:12px var(--mono)}
+#journey p{font:500 clamp(15px,2vw,21px)/1.6 var(--serif-cn);margin:8px 0}
+.meter{margin:12px auto;height:2px;background:#ffffff29;width:90%}
+.meter i{display:block;height:100%;background:var(--gold)}
+#journey button{border:1px solid var(--line);padding:8px 12px;border-radius:21px;background:#0b101a99;font-size:12px;cursor:pointer}
+#journey button:hover{color:var(--gold)}
