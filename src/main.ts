@@ -1,3 +1,4 @@
+import { initBirth } from './ui/birth';
 import { initPhenomena } from './ui/phenomena';
 import { buildExtended } from './scene/extended';
 import { initAtlas } from './ui/atlas';
@@ -96,7 +97,9 @@ async function init(): Promise<void> {
   buildExtended();
   initCompare();
   initJourneys();
-  initAtlas(); initPhenomena();
+  initAtlas();
+  initPhenomena();
+  initBirth();
   applyScaleBlend(); // 初始尺度：观测压缩（含小行星的略微放大）
   initHiddenLabels();
   updateFocusVisibility(); // 全景初始状态：隐藏卫星对象与卫星轨道线

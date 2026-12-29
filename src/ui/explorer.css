@@ -89,3 +89,14 @@
 .detail.long-title #detailEn{letter-spacing:.1em}
 #skyView{display:block;width:100%;margin:16px 0;border-radius:17px;background:radial-gradient(ellipse at center,#101627,#03050a)}
 #explorer #skyTime{color:var(--gold-soft);font-family:var(--mono)}
+.birth-layout{display:grid;grid-template-columns:1.12fr 1fr;gap:22px;align-items:center}
+#birthCanvas{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:8px}
+#birthForm label{display:block;margin:14px 0}
+#birthForm input{display:block;width:100%;margin-top:6px}
+#birthForm .choices{margin:10px 0}
+#explorer #birthStatus{color:var(--gold-soft);font-family:var(--mono)}
+@media(max-width:600px){
+ .birth-layout{grid-template-columns:1fr;gap:4px}
+ #birthCanvas{grid-row:1;max-height:35vh;margin:0 auto 10px}
+ #explorer .birth-layout h2{font-size:19px}
+}
