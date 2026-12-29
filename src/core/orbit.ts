@@ -3,8 +3,8 @@ import { moonPose } from './ephemeris';
 import { sampleOrbit } from './orbitPath';
 import { PLANETS, SUN, TAU } from '../data/bodies';
 import { DEG } from './constants';
-import { planetObjects, rt, state } from './state';
-import { orbitRadiusFor, planetSizeBoost } from './scale';
+import { orbitSunUniforms, planetObjects, rt, state } from './state';
+import { innerPlanetRadius, orbitRadiusFor, planetSizeBoost } from './scale';
 import { easeInOutSmoother } from './utils';
 
 /** 行星在屏幕上的最小半径（CSS px）：仅用于「观测压缩」的美化补偿 */
@@ -13,19 +13,20 @@ const MIN_PLANET_PX = 1.8;
 export function applyPlanetScale(): void {
   const tanHalf = Math.tan((rt.camera.fov * DEG) / 2) / rt.camera.zoom;
   const halfH = window.innerHeight / 2;
+  const pixelsPerUnit = halfH / (Math.max(rt.camera.position.length(), 1e-3) * tanHalf);
   // 最小屏幕半径只衬「观测压缩」；切到真实距离时随 scaleBlend 平滑归零，
   // 此时行星严格按真实半径比例绘制（亚像素行星由 labels.ts 的同色星点标位，不放大本体）。
   const floorPx = MIN_PLANET_PX * Math.max(0, 1 - state.scaleBlend);
   PLANETS.forEach((planet) => {
     const obj = planetObjects.get(planet.id);
     if (!obj) return;
-    const boost = planetSizeBoost(planet);
+    const base = obj.baseVisualRadius * planetSizeBoost(planet);
+    const radius = innerPlanetRadius(planet, base, pixelsPerUnit, orbitSunUniforms.uOverview.value, state.scaleBlend);
     const dist = rt.camera.position.distanceTo(obj.worldPos);
-    const rPx = (obj.baseVisualRadius * boost / (Math.max(dist, 1e-3) * tanHalf)) * halfH;
+    const rPx = (radius / (Math.max(dist, 1e-3) * tanHalf)) * halfH;
     const k = floorPx > 0 && rPx < floorPx ? Math.min(floorPx / Math.max(rPx, 1e-6), 80) : 1;
-    const scale = boost * k;
-    obj.tiltGroup.scale.setScalar(scale);
-    obj.visualRadius = obj.baseVisualRadius * scale;
+    obj.visualRadius = radius * k;
+    obj.tiltGroup.scale.setScalar(obj.visualRadius / obj.baseVisualRadius);
     obj.pick.scale.setScalar(Math.max(obj.visualRadius * 1.25, 0.34));
   });
 }

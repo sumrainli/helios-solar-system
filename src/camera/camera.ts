@@ -18,11 +18,14 @@ export function computeGlobalPose(): { pos: THREE.Vector3; dist: number } {
   // 真实距离下若把海王星也框进来，行星会小到看不见；默认取景到土星轨道，天王星 / 海王星缩小视图即可见
   const outer = state.mode === 'real' ? 9.5549 * AU_TO_UNITS_REAL + 40 : COMPACT_OUTER + 9;
   const fill = aspect < 0.85 ? 0.93 : 0.7;
+  // 压缩全景略微俯视，让内圈的行星与太阳分开。宽屏也为外侧轨道留出纵向空间。
+  const compact = state.mode === 'compact';
+  const framingAspect = compact ? Math.min(aspect, 1.55) : aspect;
   // 手机横屏：屏幕又宽又矮，若按宽度取景会让外圈轨道上下被裁掉；改为让外圈刚好落在「顶栏—底栏」的空白带里
   const dist = isCompactLayout() && aspect > 1
     ? outer / (tan * 0.72)
-    : outer / (tan * Math.max(aspect, 0.28) * fill);
-  const dir = new THREE.Vector3(0.1, 0.42, 1).normalize();
+    : outer / (tan * Math.max(framingAspect, 0.28) * fill);
+  const dir = (compact ? new THREE.Vector3(-0.57, 0.8, 1) : new THREE.Vector3(0.1, 0.42, 1)).normalize();
   return { pos: dir.multiplyScalar(dist), dist };
 }
 

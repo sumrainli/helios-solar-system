@@ -1,4 +1,5 @@
 import { state } from './state';
+import { clamp, lerp } from './utils';
 import { AU_TO_UNITS_REAL, EARTH_RADIUS_KM, EARTH_VISUAL_R, SUN_VISUAL_R, SUN_VISUAL_R_COMPACT } from './constants';
 import type { MoonData, PlanetData } from '../data/bodies';
 
@@ -27,11 +28,7 @@ export function visualRadiusForPlanet(planet: PlanetData): number {
   return (planet.radiusKm / EARTH_RADIUS_KM) * EARTH_VISUAL_R;
 }
 
-/**
- * 观测压缩模式下，把明显小于地球的行星（水星、火星、冥王星）按幂律略微放大，
- * 让它们在全景里不至于只剩一个像素；真实距离模式保持真实半径比例（1）。
- * 例：水星 ×1.40、火星 ×1.25、冥王星 ×1.55（封顶），金星 / 地球及更大行星为 1。
- */
+/** 压缩模式的基础比例，近景取景、卫星避让和缩放限制均以此为准。 */
 export const COMPACT_SIZE_BOOST_MAX = 1.55;
 export function planetSizeBoost(planet: PlanetData, blend: number = state.scaleBlend): number {
   const base = visualRadiusForPlanet(planet);
@@ -40,6 +37,20 @@ export function planetSizeBoost(planet: PlanetData, blend: number = state.scaleB
   if (blend <= 0) return want;
   if (blend >= 1) return 1;
   return want * Math.pow(1 / want, blend);
+}
+
+const innerPlanets = new Set(['mercury', 'venus', 'earth', 'mars']);
+
+/** 压缩全景按半径的平方根缩小尺寸差异。窄屏补偿封顶，避免相邻轨道上的星体过大。 */
+export function innerPlanetRadius(
+  planet: PlanetData, base: number, pixelsPerUnit: number, overview: number, blend: number
+): number {
+  if (!innerPlanets.has(planet.id) || overview <= 0 || blend >= 1) return base;
+  // 以地球为基准，默认视图尽量达到 4.2 CSS 像素半径。
+  const earth = clamp(4.2 / pixelsPerUnit, 2.7, 3.15);
+  const radius = earth * Math.sqrt(planet.radiusKm / EARTH_RADIUS_KM);
+  const weight = (1 - (1 - overview) ** 2) * (1 - blend);
+  return lerp(base, radius, weight);
 }
 
 export function visualRadiusForMoon(parent: PlanetData, moon: MoonData): number {
