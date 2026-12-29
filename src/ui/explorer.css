@@ -78,3 +78,12 @@
 .meter i{display:block;height:100%;background:var(--gold)}
 #journey button{border:1px solid var(--line);padding:8px 12px;border-radius:21px;background:#0b101a99;font-size:12px;cursor:pointer}
 #journey button:hover{color:var(--gold)}
+.atlas-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:7px}
+#explorer .atlas-grid button{text-align:left;border-left:2px solid var(--c,var(--gold))}
+.atlas-grid small{display:block;color:var(--muted);font:11px var(--mono);margin-top:5px}
+#frontier,#au{width:100%}
+#frontier{border-radius:12px;background:#05080d}
+#explorer #scaleRead{color:var(--gold-soft)}
+
+.detail.long-title #detailName{font-size:clamp(18px,5.1vw,25px);white-space:normal}
+.detail.long-title #detailEn{letter-spacing:.1em}

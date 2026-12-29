@@ -23,6 +23,7 @@ export function orbitRadiusFor(planet: PlanetData, blend: number = state.scaleBl
 }
 
 export function visualRadiusForPlanet(planet: PlanetData): number {
+  if ("category" in planet) return Math.max(.28,planet.radiusKm / EARTH_RADIUS_KM);
   return (planet.radiusKm / EARTH_RADIUS_KM) * EARTH_VISUAL_R;
 }
 

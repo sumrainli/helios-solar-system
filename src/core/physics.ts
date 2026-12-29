@@ -1,3 +1,6 @@
+import { Vector3, Matrix4 } from 'three';
+import { sampleSmallBody } from './extraOrbit';
+import { extraById } from '../data/extended';
 import { KM_PER_AU } from 'astronomy-engine';
 import { heliocentric } from './ephemeris';
 import type { Body } from '../types';
@@ -27,6 +30,8 @@ export function positionKm(body: Body, date: Date): number[] {
     const offset = body.worldPos.clone().sub(body.parent.worldPos).setLength(body.data.distKm).toArray();
     return parent.map((v,i) => v + offset[i]);
   }
+  const extra=extraById.get(body.id);
+  if(extra?.elements) return sampleSmallBody(extra,date.getTime()/86400000+2440587.5,new Vector3(),new Matrix4()).multiplyScalar(KM_PER_AU).toArray();
   return heliocentric(body.id,date).map(n => n*KM_PER_AU);
 }
 export function distanceKm(a: Body,b: Body,date: Date) {

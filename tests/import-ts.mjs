@@ -2,7 +2,7 @@
 import { registerHooks } from 'node:module';
 registerHooks({
   resolve(specifier, context, next) {
-    if (specifier.startsWith('.') && context.parentURL?.endsWith('.ts') && !specifier.endsWith('.ts')) {
+    if (specifier.startsWith('.') && context.parentURL?.endsWith('.ts') && !specifier.endsWith('.ts') && !specifier.endsWith('.json')) {
       return next(specifier + '.ts', context);
     }
     return next(specifier, context);

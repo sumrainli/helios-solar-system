@@ -157,7 +157,7 @@ function buildSaturnRing(visualRadius: number) {
   return ring;
 }
 
-function buildPlanet(planet: PlanetData): void {
+export function buildPlanet(planet: PlanetData, extra = false): PlanetBody {
   const visualR = visualRadiusForPlanet(planet);
   const system = new THREE.Group();
   rt.scene.add(system);
@@ -340,13 +340,14 @@ function buildPlanet(planet: PlanetData): void {
     body.moons.push(moonBody);
   });
 
-  createLabel(body);
+  if (!extra) createLabel(body);
   body.moons.forEach((moonBody) => createLabel(moonBody));
+  return body;
 }
 
 export function buildSolarSystem(): void {
   buildSun();
-  PLANETS.forEach(buildPlanet);
+  PLANETS.forEach(p=>buildPlanet(p));
   if (rt.sunBody) createLabel(rt.sunBody);
   initSkyGroup();
   createStars();

@@ -1,0 +1,178 @@
+import * as T from 'three';
+import { extras, tracks, type Extra } from '../data/extended';
+import { mulberry32 } from '../data/bodies';
+import { sampleSmallBody,probePosition } from '../core/extraOrbit';
+import { state,planetObjects,dom } from '../core/state';
+import { AU_TO_UNITS_REAL } from '../core/constants';
+import { planetSizeBoost } from '../core/scale';
+import { buildPlanet } from './planets';
+import type { PlanetBody } from '../types';
+
+function craft(id:string,root:T.Mesh) {
+  root.material=new T.MeshBasicMaterial({visible:false});
+  const silver=0xbfc7d3, gold=0xeab459, panel=0x183b74;
+  function part(geo:T.BufferGeometry,c:number,x=0,y=0,z=0) {
+    const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.1,roughness:.48,metalness:.28,side:T.DoubleSide}));
+    mesh.position.set(x,y,z);
+    root.add(mesh);
+    return mesh;
+  }
+  function box(x:number,y:number,z:number,w:number,h:number,d:number,c:number) {
+    return part(new T.BoxGeometry(w,h,d),c,x,y,z);
+  }
+  if(id==='iss') {
+    box(0,0,0,2.5,.06,.08,silver);
+    for(const side of [-1,1]) {
+      for(const x of [.69,.9,1.11,1.32]){
+        for(const sign of [-1,1]){
+          box(x*side,sign*.39,0,.175,.64,.025,gold);
+          for(let k=0;k<8;k++) box(x*side,sign*(.115+k*.078),.015,.165,.072,.01,panel);
+        }
+      }
+      box(.37*side,0,0,.36,.5,.04,silver);
+    }
+    for(let i=-2;i<=2;i++) part(new T.CylinderGeometry(.105,.105,.22,16),silver,0,0,i*.25).rotation.x=Math.PI/2;
+    for(const side of [-1,1]) part(new T.CylinderGeometry(.08,.08,.4,16),silver,side*.23,0,.25).rotation.z=Math.PI/2;
+    root.rotation.set(.45,.28,.22);
+  } else if(id==='webb') {
+    for(let i=0;i<5;i++) {
+      const sheet=part(new T.OctahedronGeometry(1),i%2?0x988daa:silver,0,-.55+i*.035,0);
+      sheet.scale.set(1.24,.01,.86);
+    }
+    for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++){
+      if(Math.abs(i+j)>2 || (!i&&!j)) continue;
+      const hex=part(new T.CylinderGeometry(.142,.142,.045,6),gold,i*.219,.24+(j+i/2)*.253,-.17);
+      hex.rotation.set(Math.PI/2,Math.PI/6,0);
+    }
+    box(0,-.24,-.23,.2,.55,.13,0x434858);
+    part(new T.CylinderGeometry(.055,.055,.05,12),silver,0,.24,.49).rotation.x=Math.PI/2;
+    for(const x of [-1,1]) box(x*.14,.02,.15,.014,.86,.014,silver).rotation.set(.95,0,x*.34);
+    root.rotation.x=.31;
+  } else {
+    const nh=id==='horizons';
+    box(0,0,-.12,.63,.43,.43,nh?gold:0x53565d);
+    const dish=part(new T.SphereGeometry(1,40,16,0,Math.PI*2,0,.92),silver,0,0,.6);
+    dish.scale.set(.83,.49,.83); dish.rotation.x=-Math.PI/2;
+    part(new T.CylinderGeometry(.022,.022,.42),silver,0,0,.3).rotation.x=Math.PI/2;
+    part(new T.SphereGeometry(.063),gold,0,0,.52);
+    box(-.69,0,-.16,.83,.07,.07,silver);
+    for(let i=0;i<10;i++)part(new T.CylinderGeometry(.12,.12,.024,12),0x55545a,-.69-i*.045,0,-.16).rotation.z=Math.PI/2;
+    box(.72,.04,-.2,1.05,.045,.045,gold);
+    if(!nh) for(const side of [-1,1])box(.33*side,-.51,-.24,.012,1.23,.012,silver).rotation.z=side*.6;
+    box(1.18,.04,-.2,.21,.24,.22,0x828990);
+    root.rotation.set(.35,-.6,.24);
+  }
+}
+
+function terrain(root:T.Mesh,p:Extra,seed:number) {
+  const random=mulberry32(seed+38);
+  const geo=new T.SphereGeometry(1,96,64);
+  const attr=geo.attributes.position;
+  const colors:number[]=[];
+  const c=new T.Color(p.color);
+  const axis=p.id==='haumea'?[1.38,.71,1.02]:p.id==='eros'?[1.7,.67,.88]:p.id==='halley'?[1.45,.8,.88]:[1,1,1];
+  const irregular = p.category==='小行星'||p.id==='halley';
+  const craters=Array.from({length:75},()=>({center:new T.Vector3().setFromSphericalCoords(1,Math.acos(random()*2-1),random()*6.28),r:.04+.21*random()**3}));
+  const v=new T.Vector3();
+  for(let i=0;i<attr.count;i++){
+    v.fromBufferAttribute(attr,i);
+    const {x,y,z}=v;
+    const n=Math.sin(5*x+seed+2*z)*Math.sin(5*y+2*z+x)+.26*Math.cos(9*z+5*x)*Math.sin(8*y+z)+.045*Math.cos(37*z+31*x+23*y);
+    let h=0;
+    for(const {center,r} of craters) {
+      const d=v.distanceTo(center)/r;
+      if(d<1.2) h+=r*(d<.85 ? (d*d-.72) : .2*Math.sin((d-.85)*9));
+    }
+    const l=(irregular?.115:.008)*n+(irregular?.35:.09)*h;
+    attr.setXYZ(i,x*axis[0]*(1+l),y*axis[1]*(1+l),z*axis[2]*(1+l));
+    const f=Math.max(.25,.85+n*.16+h+random()*.12);
+    colors.push(c.r*f,c.g*f,c.b*f);
+  }
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  root.geometry=geo;
+  root.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.95});
+}
+let tail:T.Points<T.BufferGeometry,T.PointsMaterial>;
+const bodies:PlanetBody[]=[];
+export function buildExtended() {
+  extras.forEach((p,i)=>{
+    const body=buildPlanet(p,true);
+    body.kind=p.craft?'craft':'natural';
+    body.system.visible=body.orbitLine.visible=false;
+    if(p.craft)craft(p.id,body.mesh);
+    else terrain(body.mesh,p,i);
+    bodies.push(body);
+    if(p.id==='halley'){
+      const rand=mulberry32(1986),positions:number[]=[];
+      for(let k=0;k<10000;k++) {
+        const t=rand()**2, a=rand()*6.283, r=(.023+.095*t)*rand()**2;
+        positions.push(Math.cos(a)*r+.045*t*t,Math.sin(a)*r,t);
+      }
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      const mist=document.createElement('canvas');
+      mist.width=mist.height=64;
+      const ctx=mist.getContext('2d')!;
+      const halo=ctx.createRadialGradient(32,32,0,32,32,32);
+      halo.addColorStop(0,'#fff');halo.addColorStop(.28,'#ffffff65');halo.addColorStop(1,'#ffffff00');
+      ctx.fillStyle=halo;ctx.fillRect(0,0,64,64);
+      tail=new T.Points(geometry,new T.PointsMaterial({map:new T.CanvasTexture(mist),color:0x9cdbff,size:.19,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+      body.system.add(tail);
+    }
+  });
+}
+
+const orbit=new T.Matrix4(),dir=new T.Vector3(0,0,1);
+export function updateExtended(days:number) {
+  const jd=days+2451545;
+  for(const obj of bodies) {
+    const p=obj.data as Extra;
+    const active=obj===state.focus||obj===state.departing||obj===state.flying?.source;
+    obj.system.visible=active;
+    obj.orbitLine.visible=!!p.elements && active && (!state.immersive||state.photoOrbits);
+    obj.prevWorldPos.copy(obj.worldPos);
+    const pos=obj.system.position;
+    const track=tracks[p.id];
+    let note='';
+    if(p.elements || track){
+      if(track) probePosition(p.id,jd,pos);
+      else sampleSmallBody(p,jd,pos,orbit);
+      const au=pos.length();
+      const compact=track?37+28*Math.log(1+au):Math.min(165,36*Math.sqrt(p.au))/p.au*au;
+      const scale=(compact/au)**(1-state.scaleBlend)*AU_TO_UNITS_REAL**state.scaleBlend;
+      pos.multiplyScalar(scale);
+      if(active && p.elements){
+        obj.orbitLine.matrix.makeScale(scale,scale,scale).multiply(orbit);
+        obj.orbitLine.matrixWorldNeedsUpdate=true;
+      }
+      if(track && (jd<track.jd || jd>track.jd+30*(track.xyz.length-1))) note='超出采样期，显示最近端点 · ';
+      note+=`距太阳 ${au.toFixed(3)} AU`;
+      if(p.id==='halley'){
+        const activity=Math.min(1,1.5/au)**2;
+        tail.visible=au<6;
+        tail.material.opacity=.105*activity;
+        tail.scale.setScalar(1+22*activity);
+        tail.quaternion.setFromUnitVectors(dir,obj.worldPos.copy(pos).normalize());
+      }
+    } else {
+      const earth=planetObjects.get('earth')!.worldPos;
+      if(p.id==='iss') {
+        const a=days*1440/92*Math.PI*2;
+        pos.set(1.9*Math.cos(a),1.49*Math.sin(a),-1.18*Math.sin(a)).add(earth);
+      } else {
+        const a=days/182*Math.PI*2;
+        pos.copy(earth).normalize().multiplyScalar(earth.length()+8);
+        pos.y+=.95*Math.sin(a);
+        pos.z+=.8*Math.cos(a);
+      }
+      note='示意轨道 · 非实时位置';
+    }
+    if(!p.craft) obj.mesh.rotation.y=days*6.283185307/(p.rotationDays||2.2);
+    const boost=planetSizeBoost(p);
+    obj.tiltGroup.scale.setScalar(boost);
+    obj.visualRadius=obj.baseVisualRadius*boost;
+    obj.worldPos.copy(pos);
+    if(state.focus===obj && dom.detailFoot.textContent!==note)dom.detailFoot.textContent=note;
+  }
+}

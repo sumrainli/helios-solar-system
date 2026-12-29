@@ -47,7 +47,7 @@ function update() {
   for (const b of bodies) {
     if (figures.has(b.id)) continue;
     if (b.type === 'moon') prepareSystemTextures(b);
-    const mat = new THREE.MeshStandardMaterial({color:b.data.color,roughness:.95});
+    const mat = new THREE.MeshStandardMaterial({color:b.kind==='natural'?0xffffff:b.data.color,roughness:.95,vertexColors:b.kind==='natural'});
     if (b.type === 'star') mat.emissive.set(b.data.color).multiplyScalar(.9);
     const obj = new THREE.Mesh(b.mesh.geometry,mat);
     obj.scale.setScalar(.00001);

@@ -97,7 +97,7 @@ function cancelEdit(): void {
   dom.timeInput.setCustomValidity('');
 }
 
-function seek(ms: number, recenter: boolean): void {
+export function seek(ms: number, recenter = true): void {
   cancelEdit();
   state.realtime = false;
   state.paused = true;

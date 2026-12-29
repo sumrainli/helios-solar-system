@@ -1,3 +1,5 @@
+import { buildExtended } from './scene/extended';
+import { initAtlas } from './ui/atlas';
 import { initCompare, renderComparison } from './ui/compare';
 import { initJourneys, journeyDelta, updateJourneys } from './ui/journeys';
 import { restoreLink } from './ui/views';
@@ -90,8 +92,10 @@ async function init(): Promise<void> {
   });
   setLoaderProgress(92, '正在组装太阳系', 'ASSEMBLING THE SOLAR SYSTEM');
   buildSolarSystem();
+  buildExtended();
   initCompare();
   initJourneys();
+  initAtlas();
   applyScaleBlend(); // 初始尺度：观测压缩（含小行星的略微放大）
   initHiddenLabels();
   updateFocusVisibility(); // 全景初始状态：隐藏卫星对象与卫星轨道线

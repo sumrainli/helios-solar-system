@@ -1,3 +1,4 @@
+import { extraById,tracks } from '../data/extended';
 import { hasPartialMap, surfaceDetail } from '../scene/coverage';
 import { SUN } from '../data/bodies';
 import { dom, moonObjects, state } from '../core/state';
@@ -34,6 +35,8 @@ function setDetailAccent(hex: string): void {
 }
 
 function resetDetailBlocks(): void {
+  dom.detail.classList.remove('long-title');
+  dom.statsGrid.hidden=false;
   dom.statsGrid.innerHTML = '';
   dom.moonList.innerHTML = '';
   dom.detailTag.hidden = false;
@@ -115,6 +118,33 @@ function renderDetail(body: Body): void {
     const p = body.data;
     setDetailAccent(p.color);
     dom.detailIndex.textContent = p.index;
+    const extra = extraById.get(body.id);
+    if (extra) {
+      dom.detail.classList.toggle('long-title',p.name.length>=5);
+      dom.statsGrid.hidden=extra.craft&&!tracks[p.id];
+      dom.detailKind.textContent=extra.category;
+      dom.detailSymbol.textContent=p.symbol;
+      dom.detailName.textContent=p.name;
+      dom.detailEn.textContent=p.en.toUpperCase();
+      dom.detailTag.textContent=extra.craft?'航天器结构示意':'近似轨道 · 艺术化表面';
+      dom.detailDesc.textContent=p.desc;
+      dom.moonSection.hidden=true;
+      dom.detailHighlight.textContent=extra.craft ? tracks[p.id]?'JPL Horizons 日心轨迹，每 30 天取样，采样点之间线性插值。':'模型和轨道尺寸经过放大，仅作运行原理演示。':'按 JPL 瞬时轨道要素推演，形状与颜色为示意，远离参考历元时误差增大。';
+      if (!extra.craft) {
+        addStat('等效直径',p.radiusKm*2+' km');
+        addStat('公转周期',(p.periodDays/365.25).toFixed(2)+' 年');
+        addStat('轨道半长轴',p.au.toFixed(2)+' AU');
+        addStat('轨道倾角',extra.elements![2].toFixed(2)+'°');
+        if(p.rotationDays) addStat('自转周期',(p.rotationDays*24).toFixed(2)+' 小时');
+        addStat('偏心率',extra.elements![0].toFixed(3));
+      } else if (tracks[p.id]) {
+        const t=tracks[p.id];
+        const day=(jd:number)=>new Date((jd-2440587.5)*86400000).toISOString().slice(0,10);
+        addStat('轨迹起点',day(t.jd));
+        addStat('轨迹终点',day(t.jd+30*(t.xyz.length-1)));
+      }
+      return;
+    }
     dom.detailKind.textContent = p.dwarf ? '矮行星' : '行星';
     dom.detailSymbol.textContent = p.symbol;
     dom.detailName.textContent = p.name;

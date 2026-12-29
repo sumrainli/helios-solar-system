@@ -1,3 +1,4 @@
+import { updateExtended } from '../scene/extended';
 import { moonPose } from './ephemeris';
 import { sampleOrbit } from './orbitPath';
 import { PLANETS, SUN, TAU } from '../data/bodies';
@@ -107,5 +108,6 @@ export function updateBodies(days: number, dt = 0): void {
     });
   }
 
+  updateExtended(days);
   if (rt.sunMesh) rt.sunMesh.rotation.y = (TAU * days) / SUN.rotationDays;
 }

@@ -36,7 +36,7 @@ export function pickAt(clientX: number, clientY: number): Body | null {
   // 背景行星始终可见且可选，卫星仅在当前系统内参与拾取。
   const candidates = pickables.filter((obj) => {
     const body = allBodies.get(obj.userData.bodyId);
-    if (!body) return false;
+    if (!body || (body.type==='planet' && !body.system.visible)) return false;
     if (body.type === 'moon') {
       return parentId !== null && body.parentId === parentId;
     }
