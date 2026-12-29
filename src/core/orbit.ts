@@ -109,6 +109,6 @@ export function updateBodies(days: number, dt = 0): void {
     });
   }
 
-  updateExtended(days, shape.inc);
+  updateExtended(days, shape);
   if (rt.sunMesh) rt.sunMesh.rotation.y = (TAU * days) / SUN.rotationDays;
 }

@@ -26,20 +26,33 @@ export function sampleSmallBody(p: Extra, jd: number, position: Vector3, matrix:
   return position.set(Math.cos(E), 0, -Math.sin(E)).applyMatrix4(matrix);
 }
 
-// 在开普勒计算之后单独映射显示距离。压缩视图的近、远日点分别落在
-// 水星与金星、海王星与冥王星之间。保持日心方向，让轨道线和彗核共用同一椭圆。
-export function placeHalley(position: Vector3, orbit: Matrix4, blend: number) {
+const transverse = new Vector3();
+
+// 只改变主场景的显示轨道。关闭偏心率时，保持当前尺度的半长轴不变，
+// 将焦点移到圆心，同时从真近点角过渡到平近点角，得到匀速逆行的圆轨道。
+export function placeHalley(position: Vector3, orbit: Matrix4, blend: number, eccentricity = 1) {
   const [e, a] = halley.elements!;
+  const b = a * Math.sqrt(1 - e * e);
   const q = 28 * Math.pow((a * (1 - e) * AU_TO_UNITS_REAL) / 28, blend);
   const Q = 123 * Math.pow((a * (1 + e) * AU_TO_UNITS_REAL) / 123, blend);
   const major = (Q + q) / 2;
-  const minor = Math.sqrt(Q * q);
-  const offset = (Q - q) / 2;
+  const offset = eccentricity * (Q - q) / 2;
+  const minor = Math.sqrt(major * major - offset * offset);
   const periDir = axes.setFromMatrixColumn(orbit, 0).normalize();
+  if (eccentricity < 1) {
+    transverse.setFromMatrixColumn(orbit, 2).normalize();
+    const x = position.dot(periDir);
+    const y = -position.dot(transverse);
+    // 两个角共用 y 的符号，经过远日点时不会绕一整圈。
+    const E = Math.atan2(y / b, x / a + e);
+    const mean = E - e * Math.sin(E);
+    const angle = mean + eccentricity * (Math.atan2(y, x) - mean);
+    position.copy(periDir).multiplyScalar(Math.cos(angle)).addScaledVector(transverse, -Math.sin(angle));
+  }
   const cosNu = position.dot(periDir) / position.length();
-  position.setLength((Q * q) / (major + offset * cosNu));
+  position.setLength((minor * minor) / (major + offset * cosNu));
   orbit.setPosition(periDir.multiplyScalar(-offset));
-  orbit.scale(axes.set(major / a, major / a, minor / (a * Math.sqrt(1 - e * e))));
+  orbit.scale(axes.set(major / a, major / a, minor / b));
 }
 
 export function probePosition(id: string, jd: number, out: Vector3) {

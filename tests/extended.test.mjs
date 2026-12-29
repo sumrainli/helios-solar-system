@@ -86,3 +86,40 @@ test('哈雷彗星随倾角开关共面，过渡时保持逆行、日心距离�
     }
   }
 });
+
+test('哈雷彗星偏心率与倾角独立，圆轨道匀速逆行，过渡中彗核贴合轨道', async () => {
+  const { AU_TO_UNITS_REAL } = await import('../src/core/constants.ts');
+  const halley = extras.find(p => p.id === 'halley');
+  const [e, a, , , , tp, period] = halley.elements;
+  for (const blend of [0, 0.5, 1]) {
+    for (const inc of [0, 0.5, 1]) {
+      for (const ecc of [0, 0.25, 0.5, 0.75, 1]) {
+        let previous;
+        for (let step = 0; step <= 32; step++) {
+          const orbit = new Matrix4();
+          const jd = tp + period * step / 32;
+          const pos = sampleSmallBody(halley, jd, new Vector3(), orbit, inc);
+          placeHalley(pos, orbit, blend, ecc);
+          const center = new Vector3().setFromMatrixPosition(orbit);
+          const major = new Vector3().setFromMatrixColumn(orbit, 0).length();
+          const minor = new Vector3().setFromMatrixColumn(orbit, 2).length();
+          if (!inc) assert.ok(Math.abs(pos.y) < 1e-9);
+          if (!ecc) {
+            assert.ok(center.length() < 1e-9 && Math.abs(major - minor) < 1e-9);
+            assert.ok(Math.abs(pos.length() - major) < 1e-9);
+            if (!blend) assert.ok(Math.abs(major - 75.5) < 1e-9);
+            if (blend === 1) assert.ok(Math.abs(major - a * AU_TO_UNITS_REAL) < 1e-9);
+            if (previous) assert.ok(Math.abs(pos.angleTo(previous) - Math.PI / 16) < 1e-9);
+          } else {
+            assert.ok(major > minor && center.length() > 0);
+            if (blend === 1) assert.ok(Math.abs(center.length() / major - ecc * e) < 1e-9);
+          }
+          if (previous) assert.ok(previous.cross(pos).y < 0);
+          previous = pos;
+          const local = pos.clone().applyMatrix4(orbit.invert());
+          assert.ok(Math.abs(local.length() - 1) < 1e-9 && Math.abs(local.y) < 1e-9);
+        }
+      }
+    }
+  }
+});

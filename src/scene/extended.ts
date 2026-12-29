@@ -186,7 +186,7 @@ export function buildExtended() {
 
 const orbit = new T.Matrix4(),
   dir = new T.Vector3(0, 0, 1);
-export function updateExtended(days: number, inclination: number) {
+export function updateExtended(days: number, shape: { inc: number; ecc: number }) {
   const jd = days + 2451545;
   for (const obj of bodies) {
     const p = obj.data as Extra;
@@ -200,11 +200,13 @@ export function updateExtended(days: number, inclination: number) {
     let note = '';
     if (p.elements || track) {
       if (track) probePosition(p.id, jd, pos);
-      else sampleSmallBody(p, jd, pos, orbit, p.id === 'halley' ? inclination : 1);
+      else sampleSmallBody(p, jd, pos, orbit, p.id === 'halley' ? shape.inc : 1);
+      // 距离读数和彗尾活动使用简化显示前的日心距离。
       const au = pos.length();
       if (p.id === 'halley') {
-        placeHalley(pos, orbit, state.scaleBlend);
+        placeHalley(pos, orbit, state.scaleBlend, shape.ecc);
         obj.orbitLine.matrix.copy(orbit);
+        if (!state.useEcc) note = '圆轨道示意 · 按椭圆轨道估算';
       } else {
         const compactScale = track ? (37 + 28 * Math.log(1 + au)) / au : Math.min(165, 36 * Math.sqrt(p.au)) / p.au;
         const scale = compactScale ** (1 - state.scaleBlend) * AU_TO_UNITS_REAL ** state.scaleBlend;
