@@ -1,3 +1,4 @@
+import { initPhenomena } from './ui/phenomena';
 import { buildExtended } from './scene/extended';
 import { initAtlas } from './ui/atlas';
 import { initCompare, renderComparison } from './ui/compare';
@@ -95,7 +96,7 @@ async function init(): Promise<void> {
   buildExtended();
   initCompare();
   initJourneys();
-  initAtlas();
+  initAtlas(); initPhenomena();
   applyScaleBlend(); // 初始尺度：观测压缩（含小行星的略微放大）
   initHiddenLabels();
   updateFocusVisibility(); // 全景初始状态：隐藏卫星对象与卫星轨道线

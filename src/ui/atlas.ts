@@ -46,7 +46,7 @@ export function initAtlas() {
     const id=btn?.dataset.extra;
     if(!id)return;
     lab().close();
-    if(btn.dataset.peri)seek(Date.parse('1986-02-09T11:22:00Z'));
+    if(btn.dataset.peri)seek(Date.parse('1986-02-09T11:00:00Z'));
     if(tracks[id]){
       const jd=state.simTime/86400000+2440587.5;
       const t=tracks[id];
