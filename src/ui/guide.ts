@@ -24,6 +24,8 @@ export function markBodies(ids: string[], style: Guide = 'markers') {
   for (const id of ids) {
     if (markedBodies.has(id)) continue;
     markedBodies.add(id);
+    // 图鉴保留标签与点选，不给不规则天体绘制圆形轮廓。
+    if (mode === 'atlas') continue;
     const ring = svg('circle');
     ring.dataset.id = id;
     points.set(id, ring);
