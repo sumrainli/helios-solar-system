@@ -1,3 +1,4 @@
+import { hasPartialMap, surfaceDetail } from '../scene/coverage';
 import { SUN } from '../data/bodies';
 import { dom, moonObjects, state } from '../core/state';
 import { isCompactLayout } from '../camera/camera';
@@ -64,6 +65,23 @@ function setModelBadge(moonId: string): void {
   el.textContent = text;
 }
 
+function setDescription(id: string, text: string): void {
+  dom.detailDesc.textContent = text;
+  if (!hasPartialMap(id) || (id === 'deimos' && hiResStatusFor(id) === 'ready')) return;
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'surface-toggle';
+  const sync = () => {
+    toggle.textContent = surfaceDetail.value ? '部分区域为示意纹理 · 查看原图' : '原始贴图 · 开启示意纹理';
+  };
+  toggle.onclick = () => {
+    surfaceDetail.value = 1 - surfaceDetail.value;
+    sync();
+  };
+  sync();
+  dom.detailDesc.appendChild(toggle);
+}
+
 function renderDetail(body: Body): void {
   resetDetailBlocks();
 
@@ -97,7 +115,7 @@ function renderDetail(body: Body): void {
     dom.detailName.textContent = p.name;
     dom.detailEn.textContent = p.en;
     dom.detailTag.textContent = p.tagline;
-    dom.detailDesc.textContent = p.desc;
+    setDescription(p.id, p.desc);
     dom.detailHighlight.textContent = p.highlight;
 
     const diameter = Math.round(p.radiusKm * 2);
@@ -185,7 +203,7 @@ function renderDetail(body: Body): void {
   dom.detailName.textContent = m.name;
   dom.detailEn.textContent = m.en;
   dom.detailTag.textContent = `环绕${parent.data.name}运行`;
-  dom.detailDesc.textContent = m.desc;
+  setDescription(m.id, m.desc);
   dom.detailHighlight.textContent = `它被${parent.data.name}的引力潮汐锁定，始终以同一面朝向母星。`;
 
   const period = Math.abs(m.periodDays);

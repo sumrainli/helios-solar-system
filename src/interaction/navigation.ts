@@ -1,6 +1,6 @@
 import { dom, state } from '../core/state';
 import { startScaleBlend } from '../core/orbit';
-import { MOON_EXIT_DURATION, setControlLimits, startFlight, startMoonExitFlight } from '../camera/camera';
+import { MOON_EXIT_DURATION, setControlLimits, startFlight } from '../camera/camera';
 import { hideTooltip, updateFocusVisibility } from './picking';
 import { resetDetailPeek, showDetail } from '../ui/detail';
 import { updateLabelActive } from '../ui/labels';
@@ -12,8 +12,9 @@ export function selectBody(body: Body | null | undefined): void {
   if (!state.ready || !body) return;
   if (state.flying && state.focus && state.focus.id === body.id) return;
 
+  const previous = state.focus;
   state.focus = body;
-  state.departing = null;
+  state.departing = previous ?? state.departing;
   state.hovered = null;
   dom.space.classList.remove('is-hovering');
   hideTooltip();
@@ -29,7 +30,7 @@ export function selectBody(body: Body | null | undefined): void {
   updateDockActive(body.type === 'moon' ? body.parentId : body.type === 'planet' ? body.id : null);
   setControlLimits(body);
   prioritizeHiRes(body.type === 'planet' ? body.id : body.type === 'moon' ? body.parentId : '');
-  startFlight(body, 1.55);
+  startFlight(body, 1.55, previous);
 }
 
 export function exitFocus(): void {
@@ -54,13 +55,7 @@ export function exitFocus(): void {
   updateDockActive(null);
   setControlLimits(null);
 
-  if (leaving && leaving.type === 'moon') {
-    // 从卫星退回全景：以母星为圆心的一条弧线（视线经由母星再交给太阳）；
-    // 直接以卫星为圆心放大 170 多倍会绕着它扫过整个太阳系
-    startMoonExitFlight(leaving);
-    return;
-  }
-  startFlight(null, 1.35, leaving);
+  startFlight(null, leaving?.type === 'moon' ? MOON_EXIT_DURATION : 1.35, leaving);
 }
 
 /** 返回上一级：卫星 → 母星，行星 / 太阳 → 全景 */
@@ -78,22 +73,12 @@ export function setScaleMode(mode: 'compact' | 'real'): void {
   state.mode = mode;
   syncScaleSwitchUI(mode);
 
-  // 轨道半径、轨道线与太阳半径按与相机飞行同一时长、同一缓动一起过渡，避免“星体瞬移、只剩相机在飞”
-  // 卫星退出（母星→全景）的飞行比普通退出更长，尺度过渡跟着拉长
-  const duration = state.reducedMotion
-    ? 0.05
-    : state.focus?.type === 'moon'
-      ? MOON_EXIT_DURATION
-      : state.focus
-        ? 1.35
-        : 1.15;
-  startScaleBlend(mode === 'real' ? 1 : 0, duration);
-
+  // 轨道和太阳按实际飞行时长与镜头同步变化。
   if (state.focus) {
-    // 回到全景，让新的间距立刻可见
     exitFocus();
   } else {
-    setControlLimits(null); // 两种尺度的最近 / 最远距离不同
-    startFlight(null, duration);
+    setControlLimits(null);
+    startFlight(null, 1.15);
   }
+  startScaleBlend(mode === 'real' ? 1 : 0, state.flying?.duration ?? 1.15);
 }

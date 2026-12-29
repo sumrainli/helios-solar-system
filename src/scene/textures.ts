@@ -73,6 +73,8 @@ function configure(tex: THREE.Texture, key: string): THREE.Texture {
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
   }
+  // 球面经度在 0/1 处首尾相接，跨接缝插值。环的横轴是半径，保持钳位。
+  else tex.wrapS = THREE.RepeatWrapping;
   return tex;
 }
 
@@ -88,7 +90,18 @@ export async function loadTextures(
   onProgress?.(0, total);
   const results = await Promise.allSettled(
     entries.map(([key, file]) =>
-      loader.loadAsync(`${base}${file}`).then((tex) => {
+      loader.loadAsync(`${base}${file}`).catch(async () => {
+        // 首次请求中断时重试一次，仍失败则优先用同天体的另一档资源。
+        await new Promise(resolve => window.setTimeout(resolve, 200));
+        try {
+          return await loader.loadAsync(`${base}${file}`);
+        } catch (error) {
+          if (!MOBILE_HI_FILES[key]) throw error;
+          const fallback = await loader.loadAsync(`${base}${MOBILE_HI_FILES[key]}`);
+          if (onDemand || MOBILE_HI_FILES[key] === HI_RES_FILES[key]) upgraded.add(key);
+          return fallback;
+        }
+      }).then((tex) => {
         configure(tex, key);
         // 解码完成就立即上传到 GPU：进度条能把这一步也算进去，首帧也不会被 32 次上传拖慢
         try {
@@ -96,10 +109,8 @@ export async function loadTextures(
         } catch {
           /* 上传失败时 Three 会在首次渲染时自行重试 */
         }
-        done += 1;
-        onProgress?.(done, total);
         return tex;
-      })
+      }).finally(() => onProgress?.(++done, total))
     )
   );
   const loaded: Record<string, THREE.Texture | null> = {};
@@ -120,6 +131,8 @@ function swapTexture(key: string, tex: THREE.Texture): void {
     if (!mat) return;
     const old = mat.map as THREE.Texture | null;
     mat.map = tex;
+    mat.visible = true;
+    mat.color.set(0xffffff);
     mat.needsUpdate = true;
     if (old && old !== tex) old.dispose();
   };
@@ -183,7 +196,7 @@ const waitUntilQuiet = async (): Promise<void> => {
 
 async function loadAndSwap(key: string, mobile: boolean): Promise<void> {
   if (upgraded.has(key)) return;
-  const file = mobile ? MOBILE_HI_FILES[key] || HI_RES_FILES[key] : HI_RES_FILES[key];
+  const file = mobile || rt.renderer.capabilities.maxTextureSize < 8192 ? MOBILE_HI_FILES[key] || HI_RES_FILES[key] : HI_RES_FILES[key];
   if (!file) return;
   const base = import.meta.env.BASE_URL;
   const loader = new THREE.TextureLoader();

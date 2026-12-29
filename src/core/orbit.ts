@@ -3,7 +3,7 @@ import { J2000_MS, ORBITAL_ELEMENTS, PLANETS, SUN, TAU, type PlanetData } from '
 import { DEG, STARDATE_MS } from './constants';
 import { planetObjects, rt, state } from './state';
 import { orbitRadiusFor, planetSizeBoost } from './scale';
-import { easeInOutCubic } from './utils';
+import { easeInOutSmoother } from './utils';
 
 /** 行星在屏幕上的最小半径（CSS px）：仅用于「观测压缩」的美化补偿 */
 const MIN_PLANET_PX = 1.8;
@@ -51,7 +51,7 @@ export function startScaleBlend(target: number, duration: number): void {
 export function updateScaleBlend(dt: number): boolean {
   if (state.scaleT >= 1) return false;
   state.scaleT = Math.min(1, state.scaleT + dt / state.scaleDur);
-  const e = easeInOutCubic(state.scaleT);
+  const e = easeInOutSmoother(state.scaleT);
   state.scaleBlend = state.scaleFrom + (state.scaleTo - state.scaleFrom) * e;
   applyScaleBlend();
   return true;

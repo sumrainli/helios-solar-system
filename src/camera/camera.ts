@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { AU_TO_UNITS_REAL, COMPACT_OUTER, DEG } from '../core/constants';
 import { planetSizeBoost, sunRadiusFor, visualRadiusForPlanet } from '../core/scale';
-import { easeInOutCubic, easeInOutSmoother, lerp } from '../core/utils';
-import { dom, rt, state, tmpV1, tmpV2, tmpV3 } from '../core/state';
-import type { Body, FlightLeg, MoonBody } from '../types';
+import { easeInOutSmoother, lerp } from '../core/utils';
+import { dom, orbitSunUniforms, rt, state, tmpV1, tmpV2, tmpV3 } from '../core/state';
+import { sampleTransition } from './transition';
+import type { Body, Flight } from '../types';
 
 export function getTanHalfFov(): number {
   return Math.tan((rt.camera.fov * DEG) / 2);
@@ -33,8 +34,8 @@ export function computeFocusPose(body: Body): THREE.Vector3 {
   // 行星的取景半径用「基准 × 压缩放大」，不含最小屏幕尺寸补偿（那是为远景可见性加的临时放大）
   const r =
     body.type === 'planet'
-      ? visualRadiusForPlanet(body.data) * planetSizeBoost(body.data)
-      : body.visualRadius;
+      ? visualRadiusForPlanet(body.data) * planetSizeBoost(body.data, state.scaleTo)
+      : body.type === 'star' ? sunRadiusFor(state.scaleTo) : body.visualRadius;
   let dist: number;
 
   if (body.type === 'star') {
@@ -89,6 +90,13 @@ export function computeFocusPose(body: Body): THREE.Vector3 {
       score = dir.dot(ringNormal);
     } else {
       score = dir.dot(camDir);
+      if (body.type === 'moon') {
+        // 避免选到母星挡在镜头与卫星之间的机位。
+        const towardParent = body.parent.worldPos.clone().sub(body.worldPos);
+        const along = towardParent.dot(dir);
+        if (along > 0 &&
+            towardParent.cross(dir).length() < body.parent.visualRadius * 1.3 + r) score -= 3;
+      }
     }
     if (score > bestScore) {
       bestScore = score;
@@ -165,7 +173,7 @@ export function setControlLimits(body: Body | null): void {
     return;
   }
   if (body.type === 'star') {
-    const r = body.visualRadius;
+    const r = sunRadiusFor(state.scaleTo);
     controls.minDistance = r * 1.55;
     controls.maxDistance = r * 24;
   } else if (body.type === 'moon') {
@@ -173,178 +181,92 @@ export function setControlLimits(body: Body | null): void {
     controls.maxDistance = 80;
   } else {
     // 同取景半径：不含最小屏幕尺寸补偿，否则在远景里点行星会被 minDistance 弹开
-    const r = visualRadiusForPlanet(body.data) * planetSizeBoost(body.data);
+    const r = visualRadiusForPlanet(body.data) * planetSizeBoost(body.data, state.scaleTo);
     controls.minDistance = Math.max(r * 1.3, 0.3);
     controls.maxDistance = 600;
   }
 }
 
-const IDENTITY_Q = new THREE.Quaternion();
-const ORIGIN = new THREE.Vector3(0, 0, 0);
-const tmpQ = new THREE.Quaternion();
-
-/**
- * 弧线飞行：
- *  - 去近景：以目标天体为圆心，相机沿球面从当前方向转到受光侧机位，距离按指数收缩；
- *    视线目标在前 30% 内移到该天体，之后天体一直在画面中心变大。
- *  - 回全景：以离开的天体为圆心反向退开（先带着天体后撤，再把视线交给太阳）；
- *  - 无圆心时（切换尺度）：以太阳为圆心做同样的弧线缩放。
- *  - 卫星 → 全景：以母星为圆心的一条弧线（视线目标经由母星再交给太阳）。
- *    只绕卫星本身放大一百多倍会绕着它扫过整个太阳系；拆成两段又会在衔接处折一下方向。
- * 之所以不用直线插值：目标在太阳背面时，直线会从太阳内部穿过。
- */
+const ORIGIN = new THREE.Vector3();
+const spherical = new THREE.Spherical();
 export const MOON_EXIT_DURATION = 2.05;
 
-type Vec3 = THREE.Vector3;
-
-/** 段内参数 s 处的相机偏移（相对圆心天体，不含天体自身的位置） */
-function legOffset(leg: FlightLeg, s: number, out: Vec3, q: THREE.Quaternion): Vec3 {
-  const r = leg.fromRadius * Math.pow(leg.toRadius / leg.fromRadius, s);
-  q.copy(IDENTITY_Q).slerp(leg.rot, s);
-  return out.copy(leg.fromDir).applyQuaternion(q).multiplyScalar(r);
+function samplePose(f: Flight, e: number, position: THREE.Vector3, target: THREE.Vector3): void {
+  const from = f.source?.worldPos ?? f.startTarget;
+  const to = f.destination?.worldPos ?? ORIGIN;
+  const { distance, progress } = sampleTransition(f.start.radius, f.end.radius, from.distanceTo(to), e);
+  target.lerpVectors(from, to, progress);
+  const arc = Math.sin(Math.PI * e);
+  const phi = lerp(f.start.phi, f.end.phi, e);
+  const pole = f.pitchArc > 0 ? 0.18 : Math.PI - 0.18;
+  spherical.set(distance, lerp(phi, pole, Math.abs(f.pitchArc) * arc),
+    lerp(f.start.theta, f.end.theta, e) + f.yawArc * arc);
+  position.setFromSpherical(spherical).add(target);
 }
 
-/**
- * 采样该段路径的总弧长与「弧长占比 → 参数 s」对照表。
- * 相机沿球面绕行 + 半径指数缩放时，s 的均匀推进并不对应均匀的速度；
- * 按弧长参数化后，同样的缓动在屏幕上才是匀速感。
- */
-function measureLegArc(leg: FlightLeg): void {
-  const N = 49;
-  const cum = new Float32Array(N);
-  const q = new THREE.Quaternion();
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  legOffset(leg, 0, a, q);
-  let total = 0;
-  for (let i = 1; i < N; i++) {
-    const s = i / (N - 1);
-    legOffset(leg, s, b, q);
-    total += b.distanceTo(a);
-    cum[i] = total;
-    a.copy(b);
+// 只在直达路径会掠过母星表面时绕行。天王星的卫星轨道近乎竖直，
+// 因而同时试算俯仰和水平绕行，优先选择转动幅度较小的安全路径。
+function planMoonPass(f: Flight): void {
+  const parents = [f.source, f.destination]
+    .flatMap(body => body?.type === 'moon' ? [body.parent] : []);
+  if (!parents.length) return;
+  let best = -Infinity;
+  let pitch = 0;
+  let yaw = 0;
+  for (const [p, y] of [[0, 0], [.32, 0], [0, .55], [0, -.55], [.65, 0], [0, 1.1], [0, -1.1], [-.55, 0]]) {
+    f.pitchArc = p;
+    f.yawArc = y;
+    let clearance = Infinity;
+    for (let i = 1; i < 48; i++) {
+      samplePose(f, i / 48, tmpV1, tmpV2);
+      for (const parent of parents) {
+        clearance = Math.min(clearance, tmpV1.distanceTo(parent.worldPos) / parent.visualRadius);
+      }
+    }
+    if (clearance >= 1.35) return;
+    if (clearance > best) {
+      best = clearance;
+      pitch = p;
+      yaw = y;
+    }
   }
-  if (total > 1e-9) for (let i = 0; i < N; i++) cum[i] /= total;
-  else for (let i = 0; i < N; i++) cum[i] = i / (N - 1);
-  leg.arcFrac = cum;
-  leg.arcLength = total;
+  f.pitchArc = pitch;
+  f.yawArc = yaw;
 }
 
-/** 弧长占比 u（0–1）反查段内参数 s（单调递增表上的二分 + 线性插值） */
-function sFromArc(leg: FlightLeg, u: number): number {
-  const cum = leg.arcFrac;
-  const N = cum.length;
-  if (u <= 0) return 0;
-  if (u >= 1) return 1;
-  let lo = 0;
-  let hi = N - 1;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (cum[mid] <= u) lo = mid;
-    else hi = mid;
-  }
-  const span = cum[hi] - cum[lo];
-  const f = span > 1e-9 ? (u - cum[lo]) / span : 0;
-  return (lo + f) / (N - 1);
-}
-
-/** 构造一段飞行路径（从给定的相机位置与视线目标出发） */
-function buildLeg(
-  body: Body | null,
-  leaving: Body | null,
-  fromCam: Vec3,
-  fromTarget: Vec3,
-  fromShift: number,
-  fromShiftY: number,
-  share: number
-): FlightLeg {
-  const pivot = body ?? leaving;
-  const base0 = pivot ? pivot.worldPos.clone() : ORIGIN.clone();
-  const camOffset = fromCam.clone().sub(base0);
-  const fromRadius = Math.max(camOffset.length(), 1e-4);
-  const fromDir = camOffset.clone().divideScalar(fromRadius);
-  const fromTargetOffset = fromTarget.clone().sub(base0);
-
-  let toCamOffset: Vec3;
-  let toTargetOffset: Vec3;
-  if (body) {
-    toCamOffset = computeFocusPose(body);
-    toTargetOffset = new THREE.Vector3(0, 0, 0);
-  } else if (pivot) {
-    toCamOffset = computeGlobalPose().pos.clone().sub(base0);
-    toTargetOffset = base0.clone().negate();
-  } else {
-    toCamOffset = computeGlobalPose().pos.clone();
-    toTargetOffset = new THREE.Vector3(0, 0, 0);
-  }
-  const toRadius = Math.max(toCamOffset.length(), 1e-4);
-  const toDir = toCamOffset.clone().divideScalar(toRadius);
-
-  const leg: FlightLeg = {
-    pivot,
-    fromDir,
-    toDir,
-    fromRadius,
-    toRadius,
-    fromTargetOffset,
-    toTargetOffset,
-    rot: new THREE.Quaternion().setFromUnitVectors(fromDir, toDir),
-    // 去近景：前 30% 内把视线交给目标天体；返回全景：先带着天体后撤 34%，再把视线交给太阳
-    targetKeys: body
-      ? [
-          { at: 0, offset: fromTargetOffset.clone() },
-          { at: 0.3, offset: toTargetOffset.clone() },
-        ]
-      : [
-          { at: 0.34, offset: fromTargetOffset.clone() },
-          { at: 1, offset: toTargetOffset.clone() },
-        ],
-    fromShift,
-    toShift: targetViewShift(body).x,
-    fromShiftY,
-    toShiftY: targetViewShift(body).y,
-    toGlobal: !body,
-    share,
-    arcFrac: new Float32Array(0),
-    arcLength: 0,
-  };
-  measureLegArc(leg);
-  return leg;
-}
-
-export function startFlight(body: Body | null, duration?: number, leaving: Body | null = null): void {
-  const camera = rt.camera;
-  const leg = buildLeg(body, leaving, camera.position.clone(), rt.controls.target.clone(), state.viewShift, state.viewShiftY, 1);
+export function startFlight(body: Body | null, duration = 1.55, leaving: Body | null = null): void {
+  const { camera, controls } = rt;
+  const startTarget = controls.target.clone();
+  const start = new THREE.Spherical().setFromVector3(tmpV3.copy(camera.position).sub(startTarget));
+  const end = new THREE.Spherical().setFromVector3(body ? computeFocusPose(body) : computeGlobalPose().pos);
+  // 用最短方位角差，避免跨 ±π 时反转一圈或从极点翻滚。
+  const delta = end.theta - start.theta;
+  end.theta = start.theta + Math.atan2(Math.sin(delta), Math.cos(delta));
+  const shift = targetViewShift(body);
+  const travel = startTarget.distanceTo(body?.worldPos ?? ORIGIN);
+  const span = Math.log(Math.max(start.radius, end.radius, travel * 2.5) / Math.min(start.radius, end.radius));
+  // 中断时直接从屏幕上当前的机位接续，避免追随上一次尚未抵达的天体。
+  const source = leaving && startTarget.distanceToSquared(leaving.worldPos) < 1e-10 ? leaving : null;
   state.flying = {
     t: 0,
-    duration: state.reducedMotion ? 0.05 : duration || (body ? 1.55 : 1.35),
-    legs: [leg],
+    duration: state.reducedMotion ? 0.05 : Math.max(duration, Math.min(2.65, 0.28 * span)),
+    source, destination: body, startTarget, start, end, pitchArc: 0, yawArc: 0,
+    fromShift: state.viewShift, fromShiftY: state.viewShiftY,
+    toShift: shift.x, toShiftY: shift.y,
+    fromOverview: orbitSunUniforms.uOverview.value,
+    sunRatio: (rt.sunBody?.visualRadius ?? sunRadiusFor()) / sunRadiusFor(),
   };
-  rt.controls.enabled = false;
-}
-
-/**
- * 卫星 → 全景：以母星为圆心的一条弧线（相机绕母星转动 + 半径指数放大），
- * 视线目标按「卫星 → 母星 → 太阳」三关键帧过渡。
- * 之前拆成两段（先到母星机位、再走母星→全景），两段各自 slerp 的转轴不同，
- * 衔接处速度方向会折一下；合成一段后方向、速度都连续。
- */
-export function startMoonExitFlight(moon: MoonBody): void {
-  const parent = moon.parent;
-  const camera = rt.camera;
-  const leg = buildLeg(null, parent, camera.position.clone(), rt.controls.target.clone(), state.viewShift, state.viewShiftY, 1);
-  leg.targetKeys = [
-    { at: 0, offset: leg.fromTargetOffset.clone() },
-    { at: 0.3, offset: new THREE.Vector3(0, 0, 0) }, // 先落到母星
-    { at: 1, offset: leg.toTargetOffset.clone() }, // 再随镜头拉远把视线交给太阳
-  ];
-
-  state.flying = {
-    t: 0,
-    duration: state.reducedMotion ? 0.05 : MOON_EXIT_DURATION,
-    legs: [leg],
-  };
-  rt.controls.enabled = false;
+  planMoonPass(state.flying);
+  // OrbitControls 在禁用时仍会保存上一次拖拽的阻尼，清掉它后恢复当前机位。
+  const saved = camera.position.clone();
+  const damping = controls.enableDamping;
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = damping;
+  camera.position.copy(saved);
+  controls.target.copy(startTarget);
+  camera.lookAt(startTarget);
+  controls.enabled = false;
 }
 
 export function applyViewOffset(): void {
@@ -362,21 +284,6 @@ export function applyViewOffset(): void {
   }
 }
 
-/** 段内进度 s 处的视线目标偏移（相对圆心）：关键帧之间用平滑缓动 */
-function targetOffsetAt(leg: FlightLeg, s: number, out: Vec3): Vec3 {
-  const keys = leg.targetKeys;
-  if (s <= keys[0].at) return out.copy(keys[0].offset);
-  const last = keys[keys.length - 1];
-  if (s >= last.at) return out.copy(last.offset);
-  let i = 0;
-  while (i < keys.length - 2 && s > keys[i + 1].at) i++;
-  const a = keys[i];
-  const b = keys[i + 1];
-  const k = (s - a.at) / Math.max(b.at - a.at, 1e-6);
-  const e = state.reducedMotion ? k : easeInOutSmoother(Math.min(1, Math.max(0, k)));
-  return out.copy(a.offset).lerp(b.offset, e);
-}
-
 export function updateCamera(dt: number): void {
   const camera = rt.camera;
   const controls = rt.controls;
@@ -386,53 +293,37 @@ export function updateCamera(dt: number): void {
     f.t = Math.min(1, f.t + dt / f.duration);
     const e = state.reducedMotion ? f.t : easeInOutSmoother(f.t);
 
-    // 各段按弧长占比共享同一个缓动进度 e，再反查段内参数 s（整条路径速度连续）
-    let leg = f.legs[f.legs.length - 1];
-    let s = 1;
-    let acc = 0;
-    for (let i = 0; i < f.legs.length; i++) {
-      const g = f.legs[i];
-      const last = i === f.legs.length - 1;
-      if (e <= acc + g.share || last) {
-        leg = g;
-        // 全局缓动进度 → 本段弧长占比 → 反查段内参数 s：整条路径上速度连续
-        const u = Math.min(1, Math.max(0, (e - acc) / Math.max(g.share, 1e-6)));
-        s = sFromArc(g, u);
-        break;
+    // 接近时逐渐隐去辅助线，拉远后再恢复。中途改选沿用当下的透明度。
+    const fade = f.destination
+      ? THREE.MathUtils.smootherstep(f.t, 0.04, 0.55)
+      : THREE.MathUtils.smootherstep(f.t, 0.45, 0.96);
+    orbitSunUniforms.uOverview.value = lerp(f.fromOverview, f.destination ? 0 : 1, fade);
+    samplePose(f, e, camera.position, controls.target);
+    // 高倍速下卫星仍在转动，预估路径可能失效。平移整个机位以保持视角连续。
+    for (const body of [f.source, f.destination]) {
+      if (body?.type !== 'moon') continue;
+      const parent = body.parent;
+      const offset = tmpV1.copy(camera.position).sub(parent.worldPos);
+      const d = offset.length();
+      const r = parent.visualRadius;
+      if (d < r * 1.35 && d > 0) {
+        const push = d < r ? 1.175 * r - d : (1.35 * r - d) ** 2 / (0.7 * r);
+        offset.multiplyScalar(push / d);
+        camera.position.add(offset);
+        // 降落时视线必须精确对准卫星，不能把避让位移带到后续跟踪中。
+        controls.target.addScaledVector(offset, 1 - THREE.MathUtils.smoothstep(e, 0.85, 1));
       }
-      acc += g.share;
     }
-
-    const base = leg.pivot ? leg.pivot.worldPos : ORIGIN;
-
-    // 方向沿球面转动、半径指数插值：相机绕着圆心走弧线，而不是穿直线
-    const r = leg.fromRadius * Math.pow(leg.toRadius / leg.fromRadius, s);
-    tmpQ.copy(IDENTITY_Q).slerp(leg.rot, s);
-    tmpV3.copy(leg.fromDir).applyQuaternion(tmpQ).multiplyScalar(r).add(base);
-    camera.position.copy(tmpV3);
-
-    // 视线目标：按关键帧过渡（去近景先锁定天体；回全景先带着天体后撤、再交给太阳；卫星退出经由母星）
-    tmpV2.copy(targetOffsetAt(leg, s, tmpV1)).add(base);
-    controls.target.copy(tmpV2);
-    camera.lookAt(tmpV2);
-
-    state.viewShift = lerp(leg.fromShift, leg.toShift, s);
-    state.viewShiftY = lerp(leg.fromShiftY, leg.toShiftY, s);
+    camera.lookAt(controls.target);
+    state.viewShift = lerp(f.fromShift, f.toShift, e);
+    state.viewShiftY = lerp(f.fromShiftY, f.toShiftY, e);
     applyViewOffset();
-    updateClipPlanes();
-
     if (f.t >= 1) {
       state.flying = null;
       controls.enabled = true;
-      if (leg.toGlobal) {
-        // 回全景：落点对齐到精确机位（过渡期间轨道在缩放，绕行的圆心天体位置会变）
-        camera.position.copy(computeGlobalPose().pos);
-        controls.target.set(0, 0, 0);
-        tmpV2.set(0, 0, 0);
-      }
-      camera.lookAt(tmpV2);
       controls.update();
     }
+    updateClipPlanes();
     return;
   }
 

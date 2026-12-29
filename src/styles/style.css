@@ -1207,6 +1207,19 @@ body.has-detail .detail {
   transform: translateX(3px);
 }
 
+.surface-toggle {
+  display: block;
+  margin-top: 6px;
+  padding: 3px 0;
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+.surface-toggle:hover { text-decoration: underline; }
+
 .detail-foot {
   flex-shrink: 0;
   margin: 13px 0 0;

@@ -135,9 +135,6 @@ const GLOW_WIDE_OPACITY = 0.72;
 
 let sunGroup: THREE.Group | null = null;
 let sunScale = 1;
-/** 平滑后的太阳视半径（弧度）。按“视角”而不是“世界尺寸”平滑，飞行时太阳在屏幕上才不会忽大忽小 */
-let sunApparent = 0;
-let sunCapped = false;
 /** 近景 / 返回途中太阳视半径的上限：约 2.3°，与观测压缩全景里的太阳相当 */
 const SUN_APPARENT_CAP = 0.04;
 
@@ -150,32 +147,16 @@ const SUN_APPARENT_CAP = 0.04;
  *      全景下太阳与其他行星一样随缩放自然变大；
  *   3) 光晕精灵随距离（以 R 为单位）淡出。
  */
-export function updateSun(dt: number): void {
+export function updateSun(): void {
   if (!glowMats.core || !glowMats.wide || !sunGroup) return;
   const d = rt.camera.position.length();
   const R = sunRadiusFor();
   const focusSun = state.focus?.type === 'star';
   const focusingOther = state.focus !== null && !focusSun;
-  // 从行星退回全景的途中，相机还离太阳很近，同样保持缩小，避免太阳在飞行中突然放大占屏
-  const returning = state.focus === null && state.flying !== null && state.flying.legs[0].pivot !== null;
-
-  // 太阳自然的视半径 = R / d。全景下直接用基准半径 R（随缩放自然变大，也不做平滑，
-  // 否则尺度切换时 R 与 d 同时快变会出现“过冲”）；
-  // 聚焦其他天体 / 返回途中封顶到 2.3°，并按“视角”平滑，飞行过程中太阳在屏幕上大小不变
-  const capped = focusingOther || returning;
-  const natural = R / Math.max(d, 1e-3);
-  let rVis: number;
-  if (capped) {
-    const targetAng = Math.min(natural, SUN_APPARENT_CAP);
-    const k = 1 - Math.exp(-Math.max(dt, 0.001) * 6);
-    if (!sunCapped) sunApparent = targetAng; // 刚进入近景 / 返回：直接对齐，避免跳变
-    sunApparent += (targetAng - sunApparent) * k;
-    rVis = sunApparent * d;
-  } else {
-    sunApparent = natural;
-    rVis = R;
-  }
-  sunCapped = capped;
+  // 从当前太阳大小连续过渡，切回太阳或全景时不在首帧、末帧跳变。
+  const f = state.flying;
+  const goal = focusingOther ? Math.min(R, d * SUN_APPARENT_CAP) : R;
+  const rVis = f ? THREE.MathUtils.lerp(f.sunRatio * R, goal, THREE.MathUtils.smootherstep(f.t, 0, 1)) : goal;
   sunScale = rVis / SUN_VISUAL_R;
   sunGroup.scale.setScalar(sunScale);
 
@@ -203,7 +184,7 @@ export function buildSun(): void {
   rt.scene.add(group);
   sunGroup = group;
   sunScale = sunRadiusFor() / SUN_VISUAL_R;
-  sunApparent = 0;
+
   group.scale.setScalar(sunScale);
 
   const sunMaterial = new THREE.ShaderMaterial({

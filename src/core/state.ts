@@ -123,6 +123,7 @@ export const labelItems: LabelItem[] = [];
 
 /** 轨道线着色器共享的太阳参数：太阳在视图空间的位置与当前视觉半径（用于在太阳圆面内提亮前侧轨道线） */
 export const orbitSunUniforms = {
+  uOverview: { value: 1 },
   uSunView: { value: new THREE.Vector3() },
   uSunR: { value: 0 },
 };

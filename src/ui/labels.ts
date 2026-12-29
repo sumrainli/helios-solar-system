@@ -1,4 +1,4 @@
-import { dom, labelItems, rt, state, tmpV1, tmpV2, tmpV3 } from '../core/state';
+import { dom, labelItems, orbitSunUniforms, rt, state, tmpV1, tmpV2, tmpV3 } from '../core/state';
 import { getTanHalfFov, isCompactLayout } from '../camera/camera';
 import type { Body } from '../types';
 
@@ -107,7 +107,7 @@ function updateSubPixelDots(w: number, h: number, tan: number): void {
     const dot = item.dot;
     if (!dot) continue;
     const body = item.body;
-    let show = !state.focus && body.type === 'planet';
+    let show = orbitSunUniforms.uOverview.value > 0.45 && body.type === 'planet';
     if (show) {
       tmpV3.copy(body.worldPos).sub(camPos);
       const dist = tmpV3.length();
@@ -230,7 +230,12 @@ export function updateLabels(): void {
     const el = item.el;
     let show = true;
 
-    if (!focus && body.type === 'moon') {
+    if (body.type !== 'moon' && orbitSunUniforms.uOverview.value > 0.65) {
+      // 进出全景时名称跟着天体移动，接近后再由 CSS 淡出。
+      show = true;
+    } else if (!focus && body.type !== 'moon') {
+      show = false;
+    } else if (!focus && body.type === 'moon') {
       // 全景模式不显示卫星（与 3D 中的卫星对象一致）；退出飞行途中离开天体的卫星暂时保留
       const departingPid = state.departing
         ? state.departing.type === 'moon'

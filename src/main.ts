@@ -48,7 +48,7 @@ function loop(now: number): void {
     updateFocusVisibility();
   }
   updateSky();
-  updateSun(dt);
+  updateSun();
 
   if (rt.starMaterial) rt.starMaterial.uniforms.uTime.value = now / 1000;
   if (rt.sunMaterial) rt.sunMaterial.uniforms.uTime.value = now / 1000;

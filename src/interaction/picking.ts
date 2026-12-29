@@ -33,7 +33,7 @@ export function pickAt(clientX: number, clientY: number): Body | null {
   const focus = state.focus;
   const parentId = !focus ? null : focus.type === 'planet' ? focus.id : focus.type === 'moon' ? focus.parentId : null;
 
-  // 只拾取当前上下文里可见的星体：全景里只点行星/太阳，聚焦行星后可以点它的卫星
+  // 背景行星始终可见且可选，卫星仅在当前系统内参与拾取。
   const candidates = pickables.filter((obj) => {
     const body = allBodies.get(obj.userData.bodyId);
     if (!body) return false;
@@ -41,7 +41,7 @@ export function pickAt(clientX: number, clientY: number): Body | null {
       return parentId !== null && body.parentId === parentId;
     }
     if (body.type === 'planet') {
-      return !focus || parentId === body.id;
+      return true;
     }
     if (body.type === 'star') {
       return !focus || focus.type === 'star';
@@ -56,8 +56,8 @@ export function pickAt(clientX: number, clientY: number): Body | null {
 
 export function updateFocusVisibility(): void {
   const focus = state.focus;
-  // 退出聚焦的飞行途中（focus 已清空、机还未到达）：离开的天体所属的卫星系统继续可见
-  const departingPid = !focus && state.departing
+  // 离开原目标的飞行途中：离开的天体所属的卫星系统继续可见
+  const departingPid = state.departing
     ? state.departing.type === 'moon'
       ? state.departing.parentId
       : state.departing.type === 'planet'
@@ -76,11 +76,10 @@ export function updateFocusVisibility(): void {
     const obj = planetObjects.get(planet.id);
     if (!obj) return;
     const active = activePid === planet.id;
-    obj.system.visible = !focus || active;
-    obj.orbitLine.visible = !focus;
+    // 行星本体始终留在场景里，由相机视锥和深度测试决定是否看得见。
     obj.moons.forEach((m) => {
       // 全景下卫星只是贴在行星旁边的小点，先不显示；聚焦该行星（或其卫星）时才出现
-      const moonVisible = focus ? focus.type !== 'star' && active : departingPid !== null && active;
+      const moonVisible = active || departingPid === planet.id;
       m.marker.visible = moonVisible;
       m.orbitLine.visible = moonVisible;
     });

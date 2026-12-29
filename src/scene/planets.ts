@@ -1,3 +1,5 @@
+import { marsMoonGeometry } from './marsMoons';
+import { addSurfaceDetail } from './coverage';
 import * as THREE from 'three';
 import { PLANETS, type PlanetData } from '../data/bodies';
 import { DEG } from '../core/constants';
@@ -25,6 +27,7 @@ const ORBIT_VERTEX = /* glsl */ `
 const ORBIT_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
   uniform float uOpacity;
+  uniform float uOverview;
   uniform vec3 uHiColor;
   uniform float uHiOpacity;
   uniform vec3 uSunView;
@@ -40,7 +43,7 @@ const ORBIT_FRAGMENT = /* glsl */ `
       onSun = 1.0 - smoothstep(uSunR * 0.82, uSunR * 1.35, d);
     }
     vec3 col = mix(uColor, uHiColor, onSun);
-    gl_FragColor = vec4(col, mix(uOpacity, uHiOpacity, onSun));
+    gl_FragColor = vec4(col, mix(uOpacity, uHiOpacity, onSun) * uOverview);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -125,7 +128,6 @@ function createAtmosphere(planet: PlanetData, visualRadius: number, tint: string
 
 function buildSaturnRing(visualRadius: number): THREE.Mesh | null {
   const ringTex = rt.textures.saturnRing;
-  if (!ringTex) return null;
   const inner = visualRadius * 1.24;
   const outer = visualRadius * 2.32;
   const geo = new THREE.RingGeometry(inner, outer, 180, 4);
@@ -141,6 +143,7 @@ function buildSaturnRing(visualRadius: number): THREE.Mesh | null {
   uv.needsUpdate = true;
   const mat = new THREE.MeshBasicMaterial({
     map: ringTex,
+    visible: !!ringTex,
     transparent: true,
     opacity: 0.97,
     side: THREE.DoubleSide,
@@ -163,13 +166,15 @@ function buildPlanet(planet: PlanetData): void {
   system.add(tiltGroup);
 
   const mesh = new THREE.Mesh(rt.sphereHigh, planetMaterial(planet));
+  addSurfaceDetail(mesh.material, planet.id);
   mesh.scale.setScalar(visualR);
   tiltGroup.add(mesh);
 
   let clouds: THREE.Mesh | null = null;
-  if (planet.id === 'earth' && rt.textures.earthClouds) {
+  if (planet.id === 'earth') {
     const cloudMat = new THREE.MeshStandardMaterial({
       map: rt.textures.earthClouds,
+      visible: !!rt.textures.earthClouds,
       transparent: true,
       opacity: 0.92,
       depthWrite: false,
@@ -212,6 +217,7 @@ function buildPlanet(planet: PlanetData): void {
       uOpacity: { value: 0.26 },
       uHiColor: { value: baseColor.clone().lerp(new THREE.Color('#fff4dc'), 0.55) },
       uHiOpacity: { value: 0.7 },
+      uOverview: orbitSunUniforms.uOverview,
       uSunView: orbitSunUniforms.uSunView,
       uSunR: orbitSunUniforms.uSunR,
     },
@@ -278,7 +284,8 @@ function buildPlanet(planet: PlanetData): void {
       roughness: 0.95,
       metalness: 0,
     });
-    const moonMesh = new THREE.Mesh(rt.sphereMid, mat);
+    if (rt.textures[moonData.id]) addSurfaceDetail(mat, moonData.id);
+    const moonMesh = new THREE.Mesh(marsMoonGeometry(moonData.id) ?? rt.sphereMid, mat);
     moonMesh.scale.setScalar(moonR);
     moonMesh.position.x = moonOrbitR;
     marker.add(moonMesh);
