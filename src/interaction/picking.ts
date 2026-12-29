@@ -64,6 +64,7 @@ export function updateFocusVisibility(): void {
         ? state.departing.id
         : null
     : null;
+  const showOrbits = !state.immersive || state.photoOrbits;
   const activePid = focus
     ? focus.type === 'planet'
       ? focus.id
@@ -76,12 +77,13 @@ export function updateFocusVisibility(): void {
     const obj = planetObjects.get(planet.id);
     if (!obj) return;
     const active = activePid === planet.id;
+    obj.orbitLine.visible = showOrbits;
     // 行星本体始终留在场景里，由相机视锥和深度测试决定是否看得见。
     obj.moons.forEach((m) => {
       // 全景下卫星只是贴在行星旁边的小点，先不显示；聚焦该行星（或其卫星）时才出现
       const moonVisible = active || departingPid === planet.id;
       m.marker.visible = moonVisible;
-      m.orbitLine.visible = moonVisible;
+      m.orbitLine.visible = moonVisible && showOrbits;
     });
   });
 }

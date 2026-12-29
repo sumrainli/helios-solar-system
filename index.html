@@ -88,6 +88,9 @@
             <span class="long">真实间距</span><span class="short">间距</span>
           </button>
         </div>
+        <button id="observeBtn" class="about-btn observe-btn" type="button" aria-label="沉浸观测与高清截图" aria-keyshortcuts="H" title="沉浸观测与高清截图 (H)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
         <button id="aboutBtn" class="about-btn" type="button" aria-label="关于本图">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 10.6v6.2M12 7.5v.2" /></svg>
         </button>
@@ -210,6 +213,25 @@
       <nav class="planet-rail" id="planetRail" aria-label="行星索引"></nav>
     </footer>
 
+    <section id="observeTools" class="observe-tools" aria-label="沉浸观测" hidden>
+      <p id="observeHint" role="status"></p>
+      <div class="observe-bar">
+        <button id="observePause" type="button" aria-label="暂停时间" title="暂停 / 继续">
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5v14M15.5 5v14"/></svg>
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 18 12 8 18.5z"/></svg>
+        </button>
+        <button id="observeOrbits" type="button" aria-pressed="false" title="显示或隐藏轨道线">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-32 12 12)"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>轨道
+        </button>
+        <button id="saveShot" type="button" aria-keyshortcuts="P" title="保存高清 PNG (P)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>高清截图
+        </button>
+        <button id="exitObserve" type="button" aria-label="退出沉浸观测" title="退出沉浸观测 (Esc)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>退出
+        </button>
+      </div>
+    </section>
+
     <div class="modal" id="aboutModal" aria-hidden="true">
       <div class="modal-scrim" data-close="modal"></div>
       <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
@@ -243,6 +265,7 @@
         <div class="modal-note">
           <p><b>全景导览</b> 火星与木星之间的暖色光点表示小行星带，海王星轨道外侧的冷色光点表示柯伊伯带。光点展示大致分布，数量、亮度和位置均为示意。银河背景也经过艺术化处理。</p>
           <p><b>动态效果</b> 太阳日珥、日冕与木星风暴采用加速演示，暂停时间可定格观看。地球云影和海面反光随光照变化，土星环的明暗取决于光照角度与环带疏密。</p>
+          <p><b>沉浸观测</b> 点击右上角的相机或按 H，隐藏界面。轻点画面显示或收起工具栏，按 P 保存高清截图，按 Esc 退出。截图保留当前画幅和轨道线设置。</p>
           <p><b>时间穿梭</b> 点击底栏日期，输入本地时间并点「定位」，或拖动时间轴定格画面。选好速度后可正放或倒放，点击「实时」回到现在。</p>
           <p><b>模拟范围</b> 行星位置按 JPL 近似轨道要素计算，建议在 1800–2050 年内观察。卫星按公转周期沿圆轨道运动，适合演示相对运动，不能据此预报日月食。</p>
         </div>

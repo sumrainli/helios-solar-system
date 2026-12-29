@@ -53,7 +53,9 @@ function syncStatus(): void {
     ? state.simTime === TIME_MIN ? '已到起点' : state.simTime === TIME_MAX ? '已到终点' : '时间已暂停'
     : state.realtime ? '实时 · 1 秒 / 秒' : `${direction} · ${rate}`;
   document.body.classList.toggle('is-paused', state.paused);
-  dom.playBtn.setAttribute('aria-label', state.paused ? '继续时间' : '暂停时间');
+  for (const button of [dom.playBtn, dom.observePause]) {
+    button.setAttribute('aria-label', state.paused ? '继续时间' : '暂停时间');
+  }
   document.querySelectorAll<HTMLButtonElement>('[data-speed-id]').forEach(btn => {
     const active = btn.dataset.speedId === (state.realtime ? 'live' : speed.id);
     btn.classList.toggle('active', active);

@@ -1,5 +1,6 @@
 import { allBodies, dom, moonObjects, planetObjects, rt, state } from '../core/state';
 import { applyViewOffset, computeGlobalPose, isCompactLayout, startFlight, targetViewShift } from '../camera/camera';
+import { handleObserveKey, initObserve, toggleTools } from '../ui/observe';
 import { closeTimePanel, togglePause } from '../ui/time';
 import { closeModal, openModal, syncOrbitSwitchUI } from '../ui/hud';
 import { setOrbitFlags } from '../core/orbit';
@@ -15,6 +16,10 @@ export function bindCanvasEvents(): void {
 
   canvas.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (!event.isPrimary) {
+      pointerDown = null;
+      return;
+    }
     pointerDown = { x: event.clientX, y: event.clientY, t: performance.now(), id: event.pointerId, moved: false };
     canvas.classList.add('is-grabbing');
     hideTooltip();
@@ -24,7 +29,7 @@ export function bindCanvasEvents(): void {
     if (pointerDown && pointerDown.id === event.pointerId) {
       if (Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 6) pointerDown.moved = true;
     }
-    if (event.pointerType === 'touch') return;
+    if (state.immersive || event.pointerType === 'touch') return;
     if (state.flying) return;
 
     const body = pickAt(event.clientX, event.clientY);
@@ -41,6 +46,10 @@ export function bindCanvasEvents(): void {
     if (!d || d.id !== event.pointerId) return;
 
     const isClick = !d.moved && performance.now() - d.t < 650;
+    if (state.immersive) {
+      if (isClick) toggleTools();
+      return;
+    }
     if (isClick && !state.flying) {
       const body = pickAt(event.clientX, event.clientY);
       if (body) {
@@ -80,6 +89,7 @@ export function bindCanvasEvents(): void {
 }
 
 export function bindUIEvents(): void {
+  initObserve();
   document.querySelectorAll<HTMLElement>('.scale-switch button').forEach((btn) => {
     btn.addEventListener('click', () => setScaleMode(btn.dataset.mode === 'real' ? 'real' : 'compact'));
   });
@@ -212,6 +222,7 @@ export function bindUIEvents(): void {
   });
 
   document.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (handleObserveKey(event)) return;
     if (event.key === 'Escape') {
       if (dom.aboutModal.classList.contains('is-open')) {
         closeModal();
@@ -250,6 +261,11 @@ export function onResize(): void {
   if (rt.starMaterial) rt.starMaterial.uniforms.uPixelRatio.value = rt.renderer.getPixelRatio();
 
   state.viewDirty = true;
+  if (state.immersive && !state.flying) {
+    // 沉浸观测时保留已调整的方向与距离，仅更新画幅。
+    applyViewOffset();
+    return;
+  }
 
   if (state.flying) {
     startFlight(state.focus, state.reducedMotion ? 0.05 : 0.6);

@@ -63,7 +63,7 @@ function loop(now: number): void {
   }
 
   updateHighRes();
-  updateLabels();
+  if (!state.immersive) updateLabels();
   rt.renderer.render(rt.scene, rt.camera);
 }
 

@@ -5,6 +5,8 @@ import type { Body, Flight, MoonBody, PlanetBody, StarBody } from '../types';
 
 export interface AppState {
   ready: boolean;
+  immersive: boolean;
+  photoOrbits: boolean;
   simTime: number;
   speed: number;
   paused: boolean;
@@ -36,6 +38,8 @@ export interface AppState {
 
 export const state: AppState = {
   ready: false,
+  immersive: false,
+  photoOrbits: false,
   simTime: Date.now(),
   speed: NORMAL_SPEED,
   paused: false,
@@ -72,6 +76,7 @@ export function cacheDom(): void {
     'detailToggle', 'detailToggleText',
     'detailTag', 'detailDesc', 'detailFoot', 'detailHighlight', 'statsGrid', 'moonSection', 'moonCountLabel', 'moonList',
     'moonEmpty', 'parentCard', 'parentOrb', 'parentName', 'tooltip', 'dock', 'playBtn', 'speedRead',
+    'observeBtn', 'observeTools', 'observeHint', 'observePause', 'observeOrbits', 'saveShot', 'exitObserve',
     'timeToggle', 'timePanel', 'timeClose', 'timeForm', 'timeInput', 'timeRange', 'rangeStart', 'rangeEnd',
     'fastSpeeds', 'timeNow', 'simDate', 'simClock', 'speeds', 'resetTime', 'planetRail', 'aboutModal', 'aboutBtn', 'detailModel',
   ];

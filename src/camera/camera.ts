@@ -122,6 +122,8 @@ export function targetViewShift(focus: Body | null): { x: number; y: number } {
   const w = window.innerWidth;
   const h = window.innerHeight;
 
+  if (state.immersive) return { x: 0, y: 0 };
+
   // 收起原来的文字面板，沿用现有平滑偏移，不改动用户的旋转和缩放。
   if (dom.timePanel && !dom.timePanel.hidden) {
     if (!focus && !isCompactLayout()) return { x: -w * 0.065, y: 0 };
