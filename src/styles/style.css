@@ -327,7 +327,7 @@ body.is-focus .vignette {
   color: #fff;
 }
 
-/* 被避让推离天体的标签：用细引线连回天体；左右摆放时不再显示竖向小尾巴 */
+/* 用同一条细引线连接天体边缘和字标 */
 .label-leaders {
   position: absolute;
   inset: 0;
@@ -370,35 +370,8 @@ body.is-focus .vignette {
 .label-dot-core {
   opacity: 0.95;
 }
-.label-side::after {
-  display: none;
-}
-.label::after {
-  content: "";
-  width: 1px;
-  height: 9px;
-  margin-top: 1px;
-  background: linear-gradient(to bottom, rgba(241, 236, 226, 0.55), transparent);
-  opacity: 0.6;
-  transition: background 0.25s ease, opacity 0.25s ease;
-}
-.label:hover::after,
-.label.is-active::after {
-  background: linear-gradient(to bottom, var(--accent), transparent);
-  opacity: 1;
-}
 .label-below {
   flex-direction: column-reverse;
-}
-.label-below::after {
-  order: -1;
-  margin-top: 0;
-  margin-bottom: 1px;
-  background: linear-gradient(to top, rgba(241, 236, 226, 0.55), transparent);
-}
-.label-below:hover::after,
-.label-below.is-active::after {
-  background: linear-gradient(to top, var(--accent), transparent);
 }
 .label-en {
   font-family: var(--mono);
@@ -445,9 +418,6 @@ body.is-focus .vignette {
   width: 6px;
   height: 1px;
   opacity: 0.72;
-}
-.label-moon::after {
-  height: 6px;
 }
 .label[data-id="halley"] .label-cn {
   color: var(--accent);

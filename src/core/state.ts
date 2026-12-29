@@ -125,7 +125,9 @@ export interface LabelItem {
   line: SVGLineElement;
   /** 真实距离下行星投影小于 ~1px：在准确位置点一个同色星点（不放大行星本体） */
   dot?: SVGGElement;
-  /** 实测的标签尺寸（含小尾巴）：引线终点要正好落在标签边缘 */
+  /** 上一帧选用的标签方位 */
+  slot?: number;
+  /** 实测的标签尺寸 */
   w: number;
   h: number;
 }
