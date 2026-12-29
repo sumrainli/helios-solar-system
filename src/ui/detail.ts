@@ -122,6 +122,8 @@ function renderDetail(body: Body): void {
     dom.detailTag.textContent = p.tagline;
     setDescription(p.id, p.desc);
     dom.detailHighlight.textContent = p.highlight;
+    if (p.id === 'earth') dom.detailFoot.textContent = '夜光来自 NASA 2016 年合成图，云层移动与大气辉光为模拟效果。';
+    if (p.id === 'saturn') dom.detailFoot.textContent = '光环和土星互相投影，阴影随模拟太阳方向变化。';
 
     const diameter = Math.round(p.radiusKm * 2);
     const earthRatio = diameter / 12742;

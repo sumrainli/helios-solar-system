@@ -105,6 +105,7 @@ npm run preview    # 预览 dist/（同样在 4173 端口）
 
 - 轨道 / 物理数据：NASA Planetary Fact Sheet、NASA Moon Pages（卫星计数截至 2026 年 8 月：土星 293、木星 115、天王星 29、海王星 16、火星 2、地球 1、冥王星 5）。
 - 轨道位置：JPL《Approximate Positions of the Planets》近似轨道要素（Standish，1800–2050 年有效；八大行星用 Table 1，冥王星用 Table 2），解开普勒方程，含偏心率、轨道倾角、升交点与近日点。
+- 地球夜光使用 [NASA Earth Observatory / Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) 的 3600×1800 彩色年度合成图，进入地月系统时加载。着色器提取亮区并按太阳高度调节亮度。云层使用固定影像，大气边缘散射、晨昏色、土星与环的相互投影为几何近似，均未接入实时遥感。
 - 贴图：Solar System Scope（CC BY 4.0，基于 NASA 影像与高程数据）；冥王星、冥卫一贴图取自 NASA 新视野号（随官方 glTF 模型提供）。
 - 模型：NASA SVS（月球 LRO）、NASA 3D Resources（火卫一、火卫二、冥王星、冥卫一）。
 - 简化说明：行星轨道为 J2000 黄道面上的二体开普勒轨道，未计入行星间引力摄动与岁差；关闭顶栏「偏心率 / 轨道倾角」后回到共面圆近似。卫星轨道按母星赤道面圆轨道近似，只收录主要代表。行星 / 太阳半径与轨道距离各自按同一比例尺换算，但「尺寸 : 距离」的全局比例统一放大了约 53 倍（否则行星不足 1 像素），两种模式一致。

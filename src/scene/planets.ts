@@ -1,3 +1,4 @@
+import { earthAtmosphere, lightEarth, lightSaturn, RING_INNER, RING_OUTER } from './lighting';
 import { marsMoonGeometry } from './marsMoons';
 import { addSurfaceDetail } from './coverage';
 import * as THREE from 'three';
@@ -68,10 +69,10 @@ function planetMaterial(planet: PlanetData): THREE.MeshStandardMaterial {
 }
 
 function createAtmosphere(planet: PlanetData, visualRadius: number, tint: string): THREE.Mesh | null {
+  if (planet.id === 'earth') return earthAtmosphere(visualRadius);
   const strength: Record<string, number> = {
     mercury: 0,
     venus: 0.85,
-    earth: 0.8,
     mars: 0.24,
     jupiter: 0.48,
     saturn: 0.42,
@@ -117,17 +118,17 @@ function createAtmosphere(planet: PlanetData, visualRadius: number, tint: string
     depthWrite: false,
   });
 
-  const scale = planet.id === 'earth' ? 1.036 : 1.03;
+  const scale = 1.03;
   const mesh = new THREE.Mesh(rt.sphereHigh, mat);
   mesh.scale.setScalar(visualRadius * scale);
   mesh.renderOrder = 1;
   return mesh;
 }
 
-function buildSaturnRing(visualRadius: number): THREE.Mesh | null {
+function buildSaturnRing(visualRadius: number) {
   const ringTex = rt.textures.saturnRing;
-  const inner = visualRadius * 1.24;
-  const outer = visualRadius * 2.32;
+  const inner = visualRadius * RING_INNER;
+  const outer = visualRadius * RING_OUTER;
   const geo = new THREE.RingGeometry(inner, outer, 180, 4);
   const pos = geo.attributes.position;
   const uv = geo.attributes.uv;
@@ -170,6 +171,7 @@ function buildPlanet(planet: PlanetData): void {
 
   let clouds: THREE.Mesh | null = null;
   if (planet.id === 'earth') {
+    lightEarth(mesh.material);
     const cloudMat = new THREE.MeshStandardMaterial({
       map: rt.textures.earthClouds,
       visible: !!rt.textures.earthClouds,
@@ -190,8 +192,10 @@ function buildPlanet(planet: PlanetData): void {
 
   let ring: THREE.Mesh | null = null;
   if (planet.id === 'saturn') {
-    ring = buildSaturnRing(visualR);
-    if (ring) tiltGroup.add(ring);
+    const bands = buildSaturnRing(visualR);
+    lightSaturn(mesh.material, bands.material, visualR);
+    ring = bands;
+    tiltGroup.add(ring);
   }
 
   const pick = new THREE.Mesh(

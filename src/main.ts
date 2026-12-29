@@ -5,7 +5,7 @@ import { allBodies, cacheDom, planetObjects, rt, state } from './core/state';
 import { applyScaleBlend, updateBodies, updateScaleBlend } from './core/orbit';
 import { updateCamera } from './camera/camera';
 import { setupRenderer } from './scene/setup';
-import { loadTextures, prepareMoonTextures } from './scene/textures';
+import { loadTextures, prepareSystemTextures } from './scene/textures';
 import { buildSolarSystem } from './scene/planets';
 import { updateSun } from './scene/sun';
 import { updateSky } from './scene/sky';
@@ -106,7 +106,7 @@ async function init(): Promise<void> {
       const deepLink = new URLSearchParams(window.location.search).get('focus');
       const body = deepLink ? allBodies.get(deepLink) : undefined;
       if (body) {
-        prepareMoonTextures(body);
+        prepareSystemTextures(body);
         window.setTimeout(() => {
           if (!state.focus && !state.flying) selectBody(body);
         }, 900);

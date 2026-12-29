@@ -147,10 +147,28 @@ async function loadMoon(moon: MoonBody): Promise<void> {
   }
 }
 
-export function prepareMoonTextures(body: Body): void {
+let loadingNight = false;
+async function prepareEarthNight(): Promise<void> {
+  if (loadingNight || rt.textures.earthNight) return;
+  loadingNight = true;
+  try {
+    const tex = await loadBase('earthNight', 'textures/BlackMarble_2016_01deg.jpg');
+    const earth = planetObjects.get('earth');
+    if (!earth || !tex) return;
+    rt.textures.earthNight = tex;
+    const mat = earth.mesh.material as THREE.MeshStandardMaterial;
+    mat.emissiveMap = tex;
+    mat.needsUpdate = true;
+  } finally {
+    loadingNight = false;
+  }
+}
+
+export function prepareSystemTextures(body: Body): void {
   if (body.type === 'star') return;
   if (body.type === 'moon') void loadMoon(body);
   const system = body.type === 'moon' ? body.parent : body;
+  if (system.id === 'earth') void prepareEarthNight();
   for (const moon of system.moons) void loadMoon(moon);
 }
 
