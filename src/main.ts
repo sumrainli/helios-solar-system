@@ -1,3 +1,5 @@
+import { updateBelts } from './scene/belts';
+import { activityTime } from './scene/weather';
 import './styles/style.css';
 import { J2000_MS } from './data/bodies';
 import { STARDATE_MS } from './core/constants';
@@ -42,6 +44,7 @@ function loop(now: number): void {
   updateScaleBlend(dt); // 尺度切换时平滑过渡轨道与太阳半径（需在 updateBodies 之前）
   updateBodies(days, dt);
   updateCamera(dt);
+  updateBelts(days);
   // 退出飞行全部结束后，再收掉途中保留的卫星系统（回到全景的隐藏状态）
   if (state.departing && !state.flying) {
     state.departing = null;
@@ -51,7 +54,7 @@ function loop(now: number): void {
   updateSun();
 
   if (rt.starMaterial) rt.starMaterial.uniforms.uTime.value = now / 1000;
-  if (rt.sunMaterial) rt.sunMaterial.uniforms.uTime.value = now / 1000;
+  if (!state.paused && !state.reducedMotion) activityTime.value += dt;
 
   state.uiAcc += dt;
   if (state.uiAcc > 0.075) {

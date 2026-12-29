@@ -27,7 +27,7 @@ const STAR_FRAGMENT = /* glsl */ `
   void main() {
     vec2 c = gl_PointCoord - vec2(0.5);
     float d = length(c);
-    float core = smoothstep(0.5, 0.0, d);
+    float core = 1.0 - smoothstep(0.0, 0.5, d);
     float a = pow(core, 2.4) * vTwinkle;
     gl_FragColor = vec4(vColor * a, 1.0);
   }
@@ -47,7 +47,8 @@ export function updateSky(): void {
 
 export function createStars(): void {
   const isSmall = Math.min(window.innerWidth, window.innerHeight) < 700;
-  const count = isSmall ? 2800 : 5600;
+  const count = isSmall ? 3600 : 7600;
+  const random = mulberry32(6031);
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
   const sizes = new Float32Array(count);
@@ -62,37 +63,37 @@ export function createStars(): void {
   const dir = new THREE.Vector3();
 
   for (let i = 0; i < count; i++) {
-    if (Math.random() < 0.4) {
-      const phi = Math.random() * TAU;
-      const off = (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 0.085;
+    if (random() < 0.4) {
+      const phi = random() * TAU;
+      const off = (random() + random() + random() + random() - 2) * 0.085;
       dir.set(0, 0, 0)
         .addScaledVector(bandU, Math.cos(phi))
         .addScaledVector(bandV, Math.sin(phi))
         .addScaledVector(bandNormal, off)
         .normalize();
     } else {
-      const z = Math.random() * 2 - 1;
-      const a = Math.random() * TAU;
+      const z = random() * 2 - 1;
+      const a = random() * TAU;
       const r = Math.sqrt(Math.max(0, 1 - z * z));
       dir.set(r * Math.cos(a), z, r * Math.sin(a));
     }
 
-    const radius = randRange(Math.random, 3200, 4400);
+    const radius = randRange(random, 3200, 4400);
     positions[i * 3] = dir.x * radius;
     positions[i * 3 + 1] = dir.y * radius;
     positions[i * 3 + 2] = dir.z * radius;
 
-    const roll = Math.random();
-    const hue = roll < 0.62 ? 0.58 + Math.random() * 0.07 : roll < 0.86 ? 0.09 + Math.random() * 0.05 : 0.52 + Math.random() * 0.1;
-    const sat = roll < 0.62 ? 0.16 + Math.random() * 0.32 : 0.28 + Math.random() * 0.34;
-    const light = 0.72 + Math.random() * 0.24;
+    const roll = random();
+    const hue = roll < 0.62 ? 0.58 + random() * 0.07 : roll < 0.86 ? 0.09 + random() * 0.05 : 0.52 + random() * 0.1;
+    const sat = roll < 0.62 ? 0.16 + random() * 0.32 : 0.28 + random() * 0.34;
+    const light = 0.72 + random() * 0.24;
     color.setHSL(hue, sat, light);
     colors[i * 3] = color.r;
     colors[i * 3 + 1] = color.g;
     colors[i * 3 + 2] = color.b;
 
-    sizes[i] = 0.72 + Math.pow(Math.random(), 3.4) * 2.9;
-    phases[i] = Math.random() * TAU;
+    sizes[i] = 0.72 + Math.pow(random(), 3.4) * 2.9;
+    phases[i] = random() * TAU;
   }
 
   const geometry = new THREE.BufferGeometry();
@@ -185,8 +186,16 @@ const NEBULA_FRAGMENT = /* glsl */ `
     vec3 col = mix(cool, violet, clamp(n2 * 1.25, 0.0, 1.0));
     col = mix(col, warm, dust * 0.55);
 
-    float intensity = (band * 0.92 + halo * 0.22) * clouds;
-    vec3 outc = col * intensity * 0.085;
+    // 用与星点同向的大圆构造银河，尘带在星云内部留下不规则的暗隙。
+    float ridge = lat + .038 * (n1 - .5) + .009 * sin(18. * d.x);
+    float spine = exp(-ridge * ridge * 145.);
+    float lane = exp(-pow(abs(ridge + .032 * (n2 - .5)) * 52., 2.));
+    float knots = smoothstep(.32,.76,vnoise(q * 15. + 8.));
+    float intensity = (band * .6 + halo * .13) * clouds;
+    vec3 outc = col * intensity * .12;
+    vec3 starlight = mix(vec3(.47,.61,.89), vec3(1.,.79,.60), smoothstep(.34,.72,n1));
+    outc += starlight * spine * (.026 + .095 * knots) * (.42 + clouds);
+    outc *= 1. - .78 * lane * smoothstep(.22,.62,n2);
 
     // 轻微抖动，避免 8 位输出出现色带
     float dither = (hash31(vec3(gl_FragCoord.xy, 1.0)) - 0.5) * (1.6 / 255.0);

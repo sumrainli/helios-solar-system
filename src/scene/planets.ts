@@ -1,3 +1,5 @@
+import { createBelts } from './belts';
+import { CLOUD_RADIUS, cloudShadows, jupiterWinds } from './weather';
 import { earthAtmosphere, lightEarth, lightSaturn, RING_INNER, RING_OUTER } from './lighting';
 import { marsMoonGeometry } from './marsMoons';
 import { addSurfaceDetail } from './coverage';
@@ -166,6 +168,7 @@ function buildPlanet(planet: PlanetData): void {
 
   const mesh = new THREE.Mesh(rt.sphereHigh, planetMaterial(planet));
   addSurfaceDetail(mesh.material, planet.id);
+  if (planet.id === 'jupiter') jupiterWinds(mesh.material);
   mesh.scale.setScalar(visualR);
   tiltGroup.add(mesh);
 
@@ -181,8 +184,10 @@ function buildPlanet(planet: PlanetData): void {
       roughness: 1,
       metalness: 0,
     });
-    clouds = new THREE.Mesh(rt.sphereHigh, cloudMat);
-    clouds.scale.setScalar(visualR * 1.018);
+    const shell = new THREE.Mesh(rt.sphereHigh, cloudMat);
+    cloudShadows(mesh.material, mesh, shell);
+    clouds = shell;
+    clouds.scale.setScalar(visualR * CLOUD_RADIUS);
     clouds.renderOrder = 0;
     tiltGroup.add(clouds);
   }
@@ -346,4 +351,5 @@ export function buildSolarSystem(): void {
   initSkyGroup();
   createStars();
   createNebula();
+  createBelts();
 }

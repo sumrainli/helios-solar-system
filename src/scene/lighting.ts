@@ -74,6 +74,15 @@ export function earthAtmosphere(radius: number): THREE.Mesh {
 export const RING_INNER = 1.24;
 export const RING_OUTER = 2.32;
 
+// 从现有环图的光学厚度近似值增强疏密对比，沿用原图中的缝隙位置。
+// 远景平滑回退，避免亚像素环缝在缩放时闪烁。
+const bandContrast = /* glsl */ `
+  float bandOpacity(float a, float u) {
+    float resolved = 1. - smoothstep(.008, .04, fwidth(u));
+    return mix(a, smoothstep(.12, .93, a), .68 * resolved);
+  }
+`;
+
 // 以土星半径为单位，变换到当前网格的局部坐标，自动跟随倾角、轨道与尺度切换。
 // 网格采用统一缩放，可以用转置并除以缩放平方求逆。
 const localFrame = /* glsl */ `
@@ -99,7 +108,7 @@ export function lightSaturn(
     shader.uniforms.uRadius = { value: 1 };
     shader.uniforms.uBands = bands;
     shader.vertexShader = localFrame + shader.vertexShader.replace('#include <begin_vertex>', localPosition);
-    shader.fragmentShader = localFrame + 'uniform sampler2D uBands;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = localFrame + bandContrast + 'uniform sampler2D uBands;\n' + shader.fragmentShader.replace(
       '#include <lights_fragment_end>', `
       #include <lights_fragment_end>
       // 从表面向太阳发射射线，求与赤道环平面 y = 0 的交点。
@@ -108,6 +117,7 @@ export function lightSaturn(
       float r = length(vLocalPoint.xz + t * towardSun.xz);
       float u = (r - ${RING_INNER}) / (${RING_OUTER} - ${RING_INNER});
       float coverage = texture2D(uBands, vec2(clamp(u, 0., 1.), 0.5)).a;
+      coverage = bandOpacity(coverage, u);
       float shade = (t > 0. && t < 1. && u > 0. && u < 1.) ? coverage : 0.;
       reflectedLight.directDiffuse *= 1. - 0.88 * shade;
       reflectedLight.directSpecular *= 1. - 0.88 * shade;
@@ -117,14 +127,23 @@ export function lightSaturn(
   ring.onBeforeCompile = shader => {
     shader.uniforms.uRadius = { value: radius };
     shader.vertexShader = localFrame + shader.vertexShader.replace('#include <begin_vertex>', localPosition);
-    shader.fragmentShader = localFrame + shader.fragmentShader.replace('#include <opaque_fragment>', `
+    shader.fragmentShader = localFrame + bandContrast + shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      #ifdef USE_MAP
+        diffuseColor.a = opacity * bandOpacity(sampledDiffuseColor.a, vMapUv.x);
+      #endif
+    `).replace('#include <opaque_fragment>', `
       // 从环上各点看太阳，若光线掠过球心的最近距离小于一个半径，土星就挡住了光。
       vec3 ray = normalize(vLocalSun - vLocalPoint);
       float along = -dot(vLocalPoint, ray);
       float miss = length(vLocalPoint + max(0., along) * ray);
       float penumbra = max(0.018, fwidth(miss));
       float lit = smoothstep(1. - penumbra, 1. + penumbra, miss);
-      outgoingLight *= mix(0.09, 0.72 + 0.52 * sqrt(abs(ray.z)), lit);
+      float elevation = abs(ray.z);
+      float backlit = (gl_FrontFacing ? ray.z : -ray.z) < 0. ? 1. : 0.;
+      float transmission = 1. - backlit * .48 * diffuseColor.a;
+      vec3 ice = mix(vec3(.84,.9,1.04), vec3(1.10,1.03,.94), lit);
+      outgoingLight *= ice * mix(.085, (.74 + .64 * sqrt(elevation)) * transmission, lit);
       #include <opaque_fragment>
     `);
   };

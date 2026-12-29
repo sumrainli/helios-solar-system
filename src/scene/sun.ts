@@ -1,3 +1,5 @@
+import { addSolarActivity } from './solarActivity';
+import { activityTime } from './weather';
 import * as THREE from 'three';
 import { SUN } from '../data/bodies';
 import { SUN_VISUAL_R } from '../core/constants';
@@ -86,7 +88,7 @@ const SUN_FRAGMENT = /* glsl */ `
     v += (g5 - 0.5) * 0.14 * detail(440.0);
 
     // 太阳黑子：低频阈值出来的暗区 + 更暗的本影
-    float sf = fbm(p * 6.4 + vec3(11.0, 3.0, 5.0));
+    float sf = fbm(p * 6.4 + vec3(11.0, 3.0 + t * 0.18, 5.0));
     float penumbra = smoothstep(0.70, 0.80, sf) * detail(6.4);
     float umbra = smoothstep(0.80, 0.87, sf) * detail(6.4);
 
@@ -165,6 +167,11 @@ export function updateSun(): void {
   const alpha = (2 * Math.tan(fov / 2)) / Math.max(window.innerHeight, 1);
   const footprint = (alpha * Math.max(d - rVis, 0.01)) / rVis;
   if (rt.sunMaterial) rt.sunMaterial.uniforms.uFootprint.value = footprint;
+  // 日面小于数十像素时隐去亚像素日珥，保留日冕。
+  if (rt.sunMesh) {
+    const loops = rt.sunMesh.getObjectByName('solar-prominences');
+    if (loops) loops.visible = footprint < .04;
+  }
   // 标签、聚焦机位都读 visualRadius，跟着实际显示尺寸走
   if (rt.sunBody) rt.sunBody.visualRadius = rVis;
 
@@ -189,7 +196,7 @@ export function buildSun(): void {
 
   const sunMaterial = new THREE.ShaderMaterial({
     uniforms: {
-      uTime: { value: 0 },
+      uTime: activityTime,
       uFootprint: { value: 0.01 },
       uColorA: { value: new THREE.Color('#ff9a2e') },
       uColorB: { value: new THREE.Color('#fff2c2') },
@@ -202,6 +209,7 @@ export function buildSun(): void {
   const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(SUN_VISUAL_R, 128, 96), sunMaterial);
   sunMesh.renderOrder = 2;
   group.add(sunMesh);
+  addSolarActivity(sunMesh);
 
   const coreGlowTex = makeGlowTexture([
     [0, 'rgba(255, 244, 215, 0.95)'],
