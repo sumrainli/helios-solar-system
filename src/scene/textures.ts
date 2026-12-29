@@ -164,9 +164,10 @@ async function prepareEarthNight(): Promise<void> {
   }
 }
 
-export function prepareSystemTextures(body: Body): void {
+export function prepareSystemTextures(body: Body, single = false): void {
   if (body.type === 'star') return;
   if (body.type === 'moon') void loadMoon(body);
+  if (single) return;
   const system = body.type === 'moon' ? body.parent : body;
   if (system.id === 'earth') void prepareEarthNight();
   for (const moon of system.moons) void loadMoon(moon);

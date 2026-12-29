@@ -1,3 +1,4 @@
+import { lab } from './ui/explorer';
 import { initBirth } from './ui/birth';
 import { initPhenomena } from './ui/phenomena';
 import { buildExtended } from './scene/extended';
@@ -37,6 +38,7 @@ declare global {
 }
 
 let lastFrame = 0;
+let lastScene = 0;
 
 function loop(now: number): void {
   window.requestAnimationFrame(loop);
@@ -44,7 +46,8 @@ function loop(now: number): void {
   const dt = Math.min(rawDt, 0.08);
   lastFrame = now;
 
-  monitorQuality(rawDt);
+  const exploring=lab().open;
+  if (!exploring) monitorQuality(rawDt);
   tickClock(state, rawDt);
   const days = (state.simTime - J2000_MS) / STARDATE_MS;
 
@@ -73,9 +76,13 @@ function loop(now: number): void {
   }
 
   updateHighRes();
-  if (!state.immersive) updateLabels();
-  rt.renderer.render(rt.scene, rt.camera);
-  if (document.querySelector("dialog[open]")) renderComparison(dt);
+  // 探索页盖住主画面时降低背景绘制频率，保留模拟时钟和飞行进度。
+  if (!exploring || now-lastScene >= 100) {
+    if (!state.immersive) updateLabels();
+    rt.renderer.render(rt.scene, rt.camera);
+    lastScene = now;
+  }
+  if (exploring) renderComparison(dt);
 }
 
 async function init(): Promise<void> {

@@ -12,9 +12,15 @@ export function lunarPhase(ms: number) {
     const angle = MoonPhase(date);
     const moon = EclipticGeoMoon(date);
     const quarter = Math.round(angle / 90);
-    const index = Math.abs(angle - quarter*90) < 5 ? (quarter*2)%8 : Math.floor(angle/90)*2+1;
-    const name = ['新月','娥眉月','上弦月','盈凸月','满月','亏凸月','下弦月','残月'][index];
-    phase = { angle, name, light: Illumination(Body.Moon,date).phase_fraction, lat: moon.lat, distance: moon.dist * KM_PER_AU };
+    const index = Math.abs(angle - quarter * 90) < 5 ? (quarter * 2) % 8 : Math.floor(angle / 90) * 2 + 1;
+    const name = ['新月', '娥眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月'][index];
+    phase = {
+      angle,
+      name,
+      light: Illumination(Body.Moon, date).phase_fraction,
+      lat: moon.lat,
+      distance: moon.dist * KM_PER_AU,
+    };
     last = second;
   }
   return phase;
@@ -24,16 +30,16 @@ export function lunarPhase(ms: number) {
 export function moonPose(ms: number, sunLongitude: number) {
   const p = lunarPhase(ms);
   const longitude = p.angle * DEG + sunLongitude;
-  const node = (125.045 - .0529538 * ((ms - J2000_MS)/STARDATE_MS)) * DEG;
+  const node = (125.045 - 0.0529538 * ((ms - J2000_MS) / STARDATE_MS)) * DEG;
   const inc = 5.145 * DEG;
-  const anomaly = Math.atan2(Math.sin(longitude-node)/Math.cos(inc), Math.cos(longitude-node));
-  const correction = p.lat * DEG - Math.asin(Math.sin(inc)*Math.sin(anomaly));
+  const anomaly = Math.atan2(Math.sin(longitude - node) / Math.cos(inc), Math.cos(longitude - node));
+  const correction = p.lat * DEG - Math.asin(Math.sin(inc) * Math.sin(anomaly));
   return { node, inc, anomaly, correction };
 }
 
 export function heliocentric(id: string, date: Date) {
-  if (id === 'sun') return [0,0,0];
-  const v = HelioVector((id[0].toUpperCase()+id.slice(1)) as Body,date);
+  if (id === 'sun') return [0, 0, 0];
+  const v = HelioVector((id[0].toUpperCase() + id.slice(1)) as Body, date);
   const tilt = 23.4392911 * DEG;
-  return [v.x, v.z*Math.cos(tilt)-v.y*Math.sin(tilt), -v.y*Math.cos(tilt)-v.z*Math.sin(tilt)];
+  return [v.x, v.z * Math.cos(tilt) - v.y * Math.sin(tilt), -v.y * Math.cos(tilt) - v.z * Math.sin(tilt)];
 }
