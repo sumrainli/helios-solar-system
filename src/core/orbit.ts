@@ -1,3 +1,4 @@
+import { moonPose } from './ephemeris';
 import { sampleOrbit } from './orbitPath';
 import { PLANETS, SUN, TAU } from '../data/bodies';
 import { DEG } from './constants';
@@ -87,7 +88,13 @@ export function updateBodies(days: number, dt = 0): void {
     if (obj.clouds) obj.clouds.rotation.y = spin * 1.08 + 0.35;
 
     obj.moons.forEach((m) => {
-      m.marker.rotation.y = m.phaseDeg * DEG + (TAU * days) / m.data.periodDays;
+      if (m.id === 'moon') {
+        const sun = Math.atan2(obj.system.position.z, -obj.system.position.x);
+        const p = moonPose(state.simTime,sun);
+        obj.moonPlane.rotation.set(p.inc,p.node,0,'YXZ');
+        m.marker.rotation.set(0,p.anomaly,p.correction,'YXZ');
+        m.orbitLine.rotation.set(0,p.anomaly,p.correction,'YXZ');
+      } else m.marker.rotation.y = m.phaseDeg * DEG + (TAU * days) / m.data.periodDays;
     });
   }
 

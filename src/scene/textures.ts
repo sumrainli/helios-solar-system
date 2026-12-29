@@ -93,7 +93,7 @@ async function loadBase(key: string, file: string): Promise<THREE.Texture | null
     if (i === 1) await delay(200);
     try {
       const tex = await loader.loadAsync(import.meta.env.BASE_URL + path);
-      if (path === fallback && (isSmallOrLowPower() || path === HI_RES_FILES[key])) upgraded.add(key);
+      if (path === fallback && (tier < 8 || path === HI_RES_FILES[key])) upgraded.add(key);
       return configure(tex, key);
     } catch (error) {
       if (i === attempts.length - 1) console.warn(`[HELIOS] texture failed: ${key}`, error);
@@ -214,10 +214,28 @@ export const MOBILE_HI_FILES: Record<string, string> = {
   pluto: 'textures/hi_pluto.webp',
 };
 
-function isSmallOrLowPower(): boolean {
-  const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 700;
-  const lowPower = (navigator.hardwareConcurrency || 8) <= 4;
-  return smallScreen || lowPower;
+let tier = 4;
+let generation = 0;
+
+function release(id: string): void {
+  recentSystems.delete(id);
+  for (const key of textureKeys(id)) {
+    const base = baseMaps.get(key);
+    if (!base) continue;
+    swapTexture(key, base);
+    upgraded.delete(key);
+    baseMaps.delete(key);
+  }
+}
+
+export function setTextureTier(next: number) {
+  if (next === tier) return;
+  tier = next;
+  generation++;
+  requested = '';
+  for (const id of recentSystems) release(id);
+  const focus = state.focus;
+  if (focus) prioritizeHiRes(focus.type === 'moon' ? focus.parentId : focus.id);
 }
 
 const upgraded = new Set<string>();
@@ -235,14 +253,7 @@ function reserveSystem(id: string, limit: number): void {
   recentSystems.add(id);
   while (recentSystems.size > limit) {
     const oldest = recentSystems.values().next().value!;
-    recentSystems.delete(oldest);
-    for (const key of textureKeys(oldest)) {
-      const base = baseMaps.get(key);
-      if (!base) continue; // 首屏请求失败时保留唯一可用的高清图。
-      swapTexture(key, base);
-      upgraded.delete(key);
-      baseMaps.delete(key);
-    }
+    release(oldest);
   }
 }
 
@@ -252,14 +263,16 @@ async function upgradeSelected(): Promise<void> {
   while (requested) {
     const id = requested;
     requested = '';
-    const small = isSmallOrLowPower() || rt.renderer.capabilities.maxTextureSize < 8192;
+    const version = generation;
+    const small = tier < 8;
     const files = small ? MOBILE_HI_FILES : HI_RES_FILES;
     const stillSelected = () => {
       const focus = state.focus;
-      return (focus?.type === 'moon' ? focus.parentId : focus?.id) === id;
+      return version === generation && (focus?.type === 'moon' ? focus.parentId : focus?.id) === id;
     };
     for (const key of textureKeys(id)) {
       if (!stillSelected() || !files[key]) break;
+      if (key === 'saturnRing' && small) continue;
       if (upgraded.has(key)) {
         if (recentSystems.delete(id)) recentSystems.add(id);
         continue;
@@ -286,7 +299,7 @@ async function upgradeSelected(): Promise<void> {
 
 /** 快速切换时只保留最新的请求，避免后台把所有行星都升级到 8K。 */
 export function prioritizeHiRes(planetId: string): void {
-  if (!HI_RES_FILES[planetId]) return;
+  if (tier === 2 || !HI_RES_FILES[planetId]) return;
   requested = planetId;
   if (!worker) worker = upgradeSelected().finally(() => { worker = null; });
 }

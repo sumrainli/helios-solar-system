@@ -12,6 +12,7 @@
     "seo": "node scripts/seo-pages.mjs"
   },
   "dependencies": {
+    "astronomy-engine": "^2.1.19",
     "three": "^0.169.0"
   },
   "devDependencies": {

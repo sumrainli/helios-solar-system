@@ -1,3 +1,5 @@
+import { initExplorer, lab } from '../ui/explorer';
+import { resizeRenderer } from '../scene/quality';
 import { allBodies, dom, moonObjects, planetObjects, rt, state } from '../core/state';
 import { applyViewOffset, computeGlobalPose, isCompactLayout, startFlight, targetViewShift } from '../camera/camera';
 import { handleObserveKey, initObserve, toggleTools } from '../ui/observe';
@@ -90,6 +92,7 @@ export function bindCanvasEvents(): void {
 
 export function bindUIEvents(): void {
   initObserve();
+  initExplorer();
   document.querySelectorAll<HTMLElement>('.scale-switch button').forEach((btn) => {
     btn.addEventListener('click', () => setScaleMode(btn.dataset.mode === 'real' ? 'real' : 'compact'));
   });
@@ -216,17 +219,18 @@ export function bindUIEvents(): void {
     if (moon) selectBody(moon);
   });
 
-  dom.aboutBtn.addEventListener('click', openModal);
+  dom.aboutBtn.addEventListener('click', () => { lab().close(); openModal(); });
   dom.aboutModal.querySelectorAll('[data-close="modal"]').forEach((el: Element) => {
     el.addEventListener('click', closeModal);
   });
 
   document.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (lab().open) return;
     if (handleObserveKey(event)) return;
     if (event.key === 'Escape') {
       if (dom.aboutModal.classList.contains('is-open')) {
         closeModal();
-        dom.aboutBtn.focus({ preventScroll: true });
+        document.getElementById('exploreBtn')?.focus({ preventScroll: true });
       } else if (!dom.timePanel.hidden) {
         closeTimePanel();
         dom.timeToggle.focus({ preventScroll: true });
@@ -256,9 +260,7 @@ export function onResize(): void {
 
   syncDetailLayout();
 
-  rt.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  rt.renderer.setSize(w, h, false);
-  if (rt.starMaterial) rt.starMaterial.uniforms.uPixelRatio.value = rt.renderer.getPixelRatio();
+  resizeRenderer();
 
   state.viewDirty = true;
   if (state.immersive && !state.flying) {

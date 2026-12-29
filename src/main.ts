@@ -1,3 +1,5 @@
+import { restoreLink } from './ui/views';
+import { initQuality, monitorQuality } from './scene/quality';
 import { updateBelts } from './scene/belts';
 import { activityTime } from './scene/weather';
 import './styles/style.css';
@@ -36,6 +38,7 @@ function loop(now: number): void {
   const dt = Math.min(rawDt, 0.08);
   lastFrame = now;
 
+  monitorQuality(rawDt);
   tickClock(state, rawDt);
   const days = (state.simTime - J2000_MS) / STARDATE_MS;
 
@@ -72,6 +75,7 @@ async function init(): Promise<void> {
   setLoaderProgress(2, '正在点亮恒星', 'IGNITING THE SUN');
   cacheDom();
   setupRenderer();
+  initQuality();
   buildDock();
   syncOrbitSwitchUI();
   bindCanvasEvents();
@@ -107,6 +111,7 @@ async function init(): Promise<void> {
       document.body.classList.add('loaded');
       registerServiceWorker(); // 首帧之后再预缓存离线资源，避免与行星贴图争抢带宽
       // 静态档案页的深链：/?focus=earth / ?focus=moon 打开后直接聚焦该天体
+      if (restoreLink(new URLSearchParams(location.search))) return;
       const deepLink = new URLSearchParams(window.location.search).get('focus');
       const body = deepLink ? allBodies.get(deepLink) : undefined;
       if (body) {

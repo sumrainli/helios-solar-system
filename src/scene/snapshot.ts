@@ -54,6 +54,15 @@ function renderPhoto(edge: number): HTMLCanvasElement {
     renderer.setDrawingBufferSize(size.x, size.y, originalRatio);
     renderer.render(scene, rt.camera);
   }
+  if (document.querySelector<HTMLInputElement>('#watermark')?.checked) {
+    const unit = Math.min(width,height)/44;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fff2d9cf';
+    ctx.font = '500 '+unit+'px Georgia, serif';
+    ctx.shadowColor = '#000';
+    ctx.shadowBlur = unit/4;
+    ctx.fillText('H E L I O S',width-unit*1.6,height-unit*1.5);
+  }
   return photo;
 }
 

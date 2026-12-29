@@ -1,3 +1,4 @@
+import { lunarPhase } from '../core/ephemeris';
 import { dom, state } from '../core/state';
 import { localTime, NORMAL_SPEED, TIME_MAX, TIME_MIN, timelineWindow } from '../core/time';
 import { pad2 } from '../core/utils';
@@ -71,6 +72,12 @@ export function updateTimeUI(): void {
   const [date, time] = dateParts(state.simTime);
   dom.simDate.textContent = date.replaceAll('-', '.');
   dom.simClock.textContent = time;
+  if (!dom.timePanel.hidden || state.focus?.id === 'moon') {
+    const p = lunarPhase(state.simTime);
+    const text = `地球所见 · ${p.name} · 亮面 ${(100*p.light).toFixed(1)}%`;
+    document.getElementById('moonRead')!.textContent = text;
+    if (state.focus?.id === 'moon') dom.detailFoot.textContent = text + ' · 当前镜头可自由旋转';
+  }
   if (dom.timePanel.hidden) return;
   if (!editing) {
     const value = date + 'T' + time.replace(/:00$/, '');

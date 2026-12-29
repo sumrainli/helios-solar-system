@@ -47,7 +47,7 @@ test('分块截图覆盖完整画面，编码失败回退，渲染抛错后恢�
       view = { ...camera.view };
     }
   };
-  globalThis.document = { createElement: () => ({
+  globalThis.document = { querySelector: () => null, createElement: () => ({
     getContext: () => ({
       drawImage(src,sx,sy,sw,sh,x,y,w,h) {
         assert.equal(view.offsetX + sx,x);

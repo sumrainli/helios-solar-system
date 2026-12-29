@@ -42,6 +42,7 @@ export function toggleTools(): void {
 
 function setImmersive(on: boolean): void {
   if (on === state.immersive || !state.ready) return;
+  if (!on && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   session++;
   closeTimePanel();
   state.immersive = on;
@@ -116,6 +117,19 @@ export function handleObserveKey(event: KeyboardEvent): boolean {
 }
 
 export function initObserve(): void {
+  const full = document.getElementById('fullScreen')!;
+  full.hidden = !document.fullscreenEnabled;
+  full.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch { dom.observeHint.textContent = '浏览器未允许全屏，可继续沉浸观测'; }
+  };
+  document.addEventListener('fullscreenchange', () => {
+    full.setAttribute('aria-pressed', String(!!document.fullscreenElement));
+    full.title = document.fullscreenElement ? '退出全屏' : '全屏观测';
+    full.setAttribute('aria-label', full.title);
+  });
   dom.observeBtn.addEventListener('click', () => setImmersive(true));
   dom.exitObserve.addEventListener('click', () => setImmersive(false));
   dom.saveShot.addEventListener('click', savePhoto);

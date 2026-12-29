@@ -91,8 +91,8 @@
         <button id="observeBtn" class="about-btn observe-btn" type="button" aria-label="沉浸观测与高清截图" aria-keyshortcuts="H" title="沉浸观测与高清截图 (H)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
         </button>
-        <button id="aboutBtn" class="about-btn" type="button" aria-label="关于本图">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 10.6v6.2M12 7.5v.2" /></svg>
+        <button id="exploreBtn" class="about-btn" type="button" aria-label="探索与设置" title="探索与设置">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m16.5 7.5-3 6-6 3 3-6Z" /></svg>
         </button>
       </div>
     </header>
@@ -197,6 +197,7 @@
           </div>
           <input id="timeRange" type="range" step="1" aria-label="拖动选择模拟时刻" />
           <div class="travel-limits"><span id="rangeStart"></span><span id="rangeEnd"></span></div>
+          <div id="moonRead"></div>
           <div class="travel-row" id="fastSpeeds" role="group" aria-label="每秒模拟时长"><span>每秒</span></div>
           <div class="travel-row travel-play" role="group" aria-label="播放方向">
             <button type="button" data-direction="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 2 3 8l9 6z"/></svg>倒放</button>
@@ -213,6 +214,21 @@
       <nav class="planet-rail" id="planetRail" aria-label="行星索引"></nav>
     </footer>
 
+    <dialog id="explorer" aria-label="探索与设置">
+      <header><span class="eyebrow"><i></i>HELIOS · 探索</span><button id="aboutBtn" type="button">关于本图</button><button id="labClose" aria-label="关闭探索">×</button></header>
+      <nav id="labTabs" aria-label="探索工具"><button data-page="settings">观测设置</button></nav>
+      <div class="lab-body">
+        <section id="settings">
+          <h2>画质与性能</h2>
+          <div class="choices" id="qualities"><button data-quality="auto">自动</button><button data-quality="low">流畅</button><button data-quality="high">高清</button><button data-quality="ultra">极致</button></div>
+          <p id="qualityRead"></p><p>自动模式根据持续帧率调整清晰度。流畅模式使用基础行星贴图，高清与极致按设备能力加载更精细的纹理。</p>
+          <label class="check"><input id="watermark" type="checkbox">高清截图添加 HELIOS 水印</label>
+          <h2>分享当前视角</h2><p>分享链接会定格模拟时刻，记录天体、轨道设置、视角和缩放距离。</p>
+          <div class="lab-row"><input id="viewUrl" aria-label="视角链接" readonly><button id="copyView" class="gold">复制链接</button></div>
+        </section>
+      </div>
+    </dialog>
+
     <section id="observeTools" class="observe-tools" aria-label="沉浸观测" hidden>
       <p id="observeHint" role="status"></p>
       <div class="observe-bar">
@@ -226,6 +242,7 @@
         <button id="saveShot" type="button" aria-keyshortcuts="P" title="保存高清 PNG (P)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>高清截图
         </button>
+        <button id="fullScreen" type="button" aria-label="全屏观测" title="全屏观测"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
         <button id="exitObserve" type="button" aria-label="退出沉浸观测" title="退出沉浸观测 (Esc)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>退出
         </button>
@@ -249,7 +266,7 @@
           <article>
             <span>02</span>
             <h3>为什么会有月相？</h3>
-            <p>太阳照亮月球的一面。随着观测角度改变，我们能看到的亮面也会变化。画面保留了微弱的环境光，方便辨认背光面的轮廓。卫星使用简化的初始位置，画面中的月相不一定与当天相符。</p>
+            <p>太阳照亮月球的一面。随着观测角度改变，我们能看到的亮面也会变化。画面保留了微弱的环境光，方便辨认背光面的轮廓。时间栏显示星历计算的地心月相和亮面比例。三维画面中的地月距离经过缩放，自由视角下的亮面会与地球所见不同。</p>
           </article>
           <article>
             <span>03</span>
