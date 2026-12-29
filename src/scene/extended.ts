@@ -186,7 +186,7 @@ export function buildExtended() {
 
 const orbit = new T.Matrix4(),
   dir = new T.Vector3(0, 0, 1);
-export function updateExtended(days: number) {
+export function updateExtended(days: number, inclination: number) {
   const jd = days + 2451545;
   for (const obj of bodies) {
     const p = obj.data as Extra;
@@ -200,7 +200,7 @@ export function updateExtended(days: number) {
     let note = '';
     if (p.elements || track) {
       if (track) probePosition(p.id, jd, pos);
-      else sampleSmallBody(p, jd, pos, orbit);
+      else sampleSmallBody(p, jd, pos, orbit, p.id === 'halley' ? inclination : 1);
       const au = pos.length();
       if (p.id === 'halley') {
         placeHalley(pos, orbit, state.scaleBlend);

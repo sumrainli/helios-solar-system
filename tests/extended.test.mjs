@@ -56,3 +56,33 @@ test('哈雷彗星按周期逆行，两种尺度和过渡中都贴合轨道并�
     }
   }
 });
+
+test('哈雷彗星随倾角开关共面，过渡时保持逆行、日心距离和轨道贴合', () => {
+  const halley = extras.find(p => p.id === 'halley');
+  const [, , tilt, , , tp, period] = halley.elements;
+  for (const phase of [0, 0.05, 0.5, 0.85]) {
+    const jd = tp + period * phase;
+    const actual = sampleSmallBody(halley, jd, new Vector3(), new Matrix4());
+    for (const inc of [0, 0.25, 0.5, 0.75, 1]) {
+      const orbit = new Matrix4();
+      const pos = sampleSmallBody(halley, jd, new Vector3(), orbit, inc);
+      const next = sampleSmallBody(halley, jd + 1, new Vector3(), new Matrix4(), inc);
+      const normal = pos.clone().cross(next).normalize();
+      const angle = (180 + (tilt - 180) * inc) * Math.PI / 180;
+      assert.ok(normal.y < 0 && Math.abs(normal.y - Math.cos(angle)) < 1e-9);
+      assert.ok(Math.abs(pos.length() - actual.length()) < 1e-10);
+      if (inc === 1) assert.ok(pos.distanceTo(actual) < 1e-10);
+      for (const blend of [0, 0.5, 1]) {
+        const v = pos.clone();
+        const matrix = orbit.clone();
+        placeHalley(v, matrix, blend);
+        if (inc === 0) {
+          assert.ok(Math.abs(v.y) < 1e-9);
+          for (const j of [1, 9, 13]) assert.ok(Math.abs(matrix.elements[j]) < 1e-9);
+        }
+        const local = v.applyMatrix4(matrix.invert());
+        assert.ok(Math.abs(local.length() - 1) < 1e-9 && Math.abs(local.y) < 1e-9);
+      }
+    }
+  }
+});

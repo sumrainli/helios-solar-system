@@ -4,7 +4,7 @@ import { type Extra, halley, tracks } from '../data/extended';
 
 const rotation = new Matrix4();
 const axes = new Vector3();
-export function sampleSmallBody(p: Extra, jd: number, position: Vector3, matrix: Matrix4) {
+export function sampleSmallBody(p: Extra, jd: number, position: Vector3, matrix: Matrix4, inclination = 1) {
   const [e, a, i, node, peri, tp, period] = p.elements!;
   const m = ((jd - tp) * 2 * Math.PI) / period;
   const mean = Math.atan2(Math.sin(m), Math.cos(m));
@@ -14,9 +14,12 @@ export function sampleSmallBody(p: Extra, jd: number, position: Vector3, matrix:
     E -= step;
     if (Math.abs(step) < 1e-11) break;
   }
+  // 逆行轨道共面时倾角为 180°，过渡到 0° 会翻转公转方向。
+  const flat = i > 90 ? 180 : 0;
+  const tilt = flat + (i - flat) * inclination;
   matrix
     .makeRotationY(node * DEG)
-    .multiply(rotation.makeRotationX(i * DEG))
+    .multiply(rotation.makeRotationX(tilt * DEG))
     .multiply(rotation.makeRotationY(peri * DEG))
     .scale(axes.set(a, a, a * Math.sqrt(1 - e * e)));
   matrix.setPosition(axes.setFromMatrixColumn(matrix, 0).multiplyScalar(-e));

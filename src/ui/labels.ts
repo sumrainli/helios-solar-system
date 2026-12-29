@@ -183,8 +183,7 @@ export function updateLabels(): void {
 
   const placed: { l: number; r: number; t: number; b: number }[] = [];
 
-  // 手机上把文字面板（顶栏、底栏、hero、详情抽屉 / 返回键）也当作「已占用区域」：
-  // 标签避让时不会躲进文字里，也不会从面板底下钻出来
+  // 预留界面文字区域，避免轨道放平时标签压到首页介绍。
   const explorer = dom.explorer;
   if (isCompactLayout() || !dom.timePanel.hidden || (explorer && !explorer.hidden)) {
     const addUiRect = (el: Element | null, pad = 3): void => {
@@ -207,6 +206,10 @@ export function updateLabels(): void {
     } else {
       addUiRect(dom.hero);
     }
+  } else if (!focus) {
+    const hero = dom.hero.getBoundingClientRect();
+    const text = dom.hero.querySelector('.hero-desc').getBoundingClientRect();
+    placed.push({ l: hero.left, r: text.right + 8, t: hero.top, b: hero.bottom });
   }
 
   // 给大天体（太阳、聚焦的行星）预留屏幕区域，标签不会压在星体上
