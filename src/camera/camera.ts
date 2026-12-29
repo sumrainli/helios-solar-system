@@ -234,11 +234,34 @@ function planMoonPass(f: Flight): void {
   f.yawArc = yaw;
 }
 
+// 只记住本次卫星观测的母星机位。保存相对角度和距离，返回时仍跟随公转中的母星。
+let parentView: { planet: Body; pose: THREE.Spherical } | null = null;
+
+function flightEnd(body: Body | null, leaving: Body | null, start: THREE.Spherical): THREE.Spherical {
+  if (body?.type === 'moon') {
+    if (leaving === body.parent) {
+      // 尚在飞向母星时就点击卫星，使用原定落点，避免记住半途的全景机位。
+      const flight = state.flying;
+      const pose = flight?.destination === leaving ? flight.end : start;
+      parentView = { planet: leaving, pose: pose.clone() };
+    } else if (body.parent !== parentView?.planet) {
+      parentView = null;
+    }
+  } else {
+    const saved = parentView;
+    parentView = null;
+    if (saved && body === saved.planet && leaving?.type === 'moon' && leaving.parent === body) {
+      return saved.pose;
+    }
+  }
+  return new THREE.Spherical().setFromVector3(body ? computeFocusPose(body) : computeGlobalPose().pos);
+}
+
 export function startFlight(body: Body | null, duration = 1.55, leaving: Body | null = null): void {
   const { camera, controls } = rt;
   const startTarget = controls.target.clone();
   const start = new THREE.Spherical().setFromVector3(tmpV3.copy(camera.position).sub(startTarget));
-  const end = new THREE.Spherical().setFromVector3(body ? computeFocusPose(body) : computeGlobalPose().pos);
+  const end = flightEnd(body, leaving, start);
   // 用最短方位角差，避免跨 ±π 时反转一圈或从极点翻滚。
   const delta = end.theta - start.theta;
   end.theta = start.theta + Math.atan2(Math.sin(delta), Math.cos(delta));
@@ -306,8 +329,10 @@ export function updateCamera(dt: number): void {
       const offset = tmpV1.copy(camera.position).sub(parent.worldPos);
       const d = offset.length();
       const r = parent.visualRadius;
-      if (d < r * 1.35 && d > 0) {
-        const push = d < r ? 1.175 * r - d : (1.35 * r - d) ** 2 / (0.7 * r);
+      // 允许母星近景到达控件的最近距离，避免避让逻辑改变用户保存的缩放。
+      const margin = (f.source === parent || f.destination === parent ? 0.30 : 0.35) * r;
+      if (d < r + margin && d > 0) {
+        const push = d < r ? r + margin / 2 - d : (r + margin - d) ** 2 / (2 * margin);
         offset.multiplyScalar(push / d);
         camera.position.add(offset);
         // 降落时视线必须精确对准卫星，不能把避让位移带到后续跟踪中。
