@@ -14,6 +14,7 @@ export function selectBody(body: Body | null | undefined): void {
 
   const previous = state.focus;
   state.focus = body;
+  dom.space.dispatchEvent(new Event('focuschange'));
   state.departing = previous ?? state.departing;
   state.hovered = null;
   dom.space.classList.remove('is-hovering');
@@ -39,6 +40,7 @@ export function exitFocus(): void {
 
   const leaving = state.focus;
   state.focus = null;
+  dom.space.dispatchEvent(new Event('focuschange'));
   // 退出途中保留离开天体的卫星系统（卫星本体、轨道线、标签），直到回全景的飞行结束
   state.departing = leaving;
   state.hovered = null;

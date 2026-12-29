@@ -4,7 +4,8 @@ import { distanceKm, LIGHT_SPEED } from '../core/physics';
 import { PLANETS } from '../data/bodies';
 import { selectBody } from '../interaction/navigation';
 import { options } from './compare';
-import { addPage, lab } from './explorer';
+import { markBodies } from './guide';
+import { addPage, onScenePick, exploring, closeExplorer } from './explorer';
 import { setImmersive } from './observe';
 import { updateTimeUI } from './time';
 
@@ -26,6 +27,20 @@ const duration = (s: number) =>
     : s >= 60
       ? (s / 60).toFixed(2) + ' 分钟'
       : Number(s.toPrecision(4)) + ' 秒';
+let firstStop = 0;
+let endpoint = 'fromBody';
+function setEndpoint(id: string) {
+  endpoint = id;
+  $('light')
+    .querySelectorAll<HTMLElement>('[data-end]')
+    .forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.end === id));
+    });
+}
+function showRoute() {
+  markBodies([value('fromBody'), value('toBody')], 'light');
+  describeDistance();
+}
 function describeDistance() {
   const a = allBodies.get(value('fromBody'))!,
     b = allBodies.get(value('toBody'))!;
@@ -48,7 +63,7 @@ function visit(n: number) {
   $('journeyBar').style.width = '0%';
 }
 function start(type: 'cruise' | 'light') {
-  lab().close();
+  closeExplorer();
   oldPause = state.paused;
   oldReal = state.realtime;
   mode = type;
@@ -60,7 +75,7 @@ function start(type: 'cruise' | 'light') {
   $('journeyPause').textContent = '暂停';
   $('journeyBar').style.width = '0%';
   paused = moving = false;
-  if (type === 'cruise') visit(0);
+  if (type === 'cruise') visit(firstStop);
   else {
     state.paused = true;
     updateTimeUI();
@@ -106,7 +121,7 @@ export function journeyDelta(dt: number, raw: number) {
 let last = -1;
 export function updateJourneys(dt: number) {
   if (!mode) {
-    if (lab().open && $('light')?.offsetWidth && Math.abs(last - state.simTime) > 500) {
+    if (exploring('light') && Math.abs(last - state.simTime) > 500) {
       last = state.simTime;
       describeDistance();
     }
@@ -142,7 +157,8 @@ export function initJourneys() {
   addPage(
     'light',
     '光速旅行',
-    `<h2>一束光要走多久？</h2>
+    `<p class="scene-hint">在主画面依次点选起点和终点，也可手动选择。</p>
+    <div class="choices endpoints"><button data-end="fromBody">选起点</button><button data-end="toBody">选终点</button></div>
     <div class="lab-row"><select id="fromBody" aria-label="起点"></select>→<select id="toBody" aria-label="终点"></select></div>
     <div class="readout"><strong id="distanceRead"></strong><p id="lightRead"></p></div>
     <div class="lab-row"><select id="lightRate" aria-label="飞行速度">${[1, 10, 100, 1000, 10000].map((v) => `<option value="${v}" ${v === 100 ? 'selected' : ''}>${v} × 光速</option>`).join('')}</select><button class="gold" id="launchLight">开始旅行</button></div>
@@ -152,10 +168,21 @@ export function initJourneys() {
         $('fromBody').innerHTML = options('earth');
         $('toBody').innerHTML = options('saturn');
       }
-      describeDistance();
+      setEndpoint('fromBody');
+      onScenePick((body) => {
+        if (body.kind === 'craft') return;
+        $<HTMLSelectElement>(endpoint).value = body.id;
+        setEndpoint(endpoint === 'fromBody' ? 'toBody' : 'fromBody');
+        showRoute();
+      });
+      showRoute();
     }
   );
-  $('light').onchange = describeDistance;
+  $('light').onclick = (e) => {
+    const id = (e.target as HTMLElement).dataset.end;
+    if (id) setEndpoint(id);
+  };
+  $('light').onchange = showRoute;
   $('launchLight').onclick = () => {
     describeDistance();
     if (distance) start('light');
@@ -163,11 +190,25 @@ export function initJourneys() {
   addPage(
     'cruise',
     '自动巡航',
-    `<h2>从太阳到冥王星</h2><div id="route">${stops.map((id, i) => `<span style="--c:${i ? PLANETS[i - 1].color : '#ffbb66'}">${i ? PLANETS[i - 1].name : '太阳'}</span>`).join('')}</div>
-    <p>沿途停靠十站。近景会缓慢环绕天体，随时可以拖动视角、暂停或切换站点。</p>
+    `<p class="scene-hint">点选主画面或下方站点，选择巡航起点。</p><div id="route">${stops.map((id, i) => `<button data-stop="${id}" style="--c:${i ? PLANETS[i - 1].color : '#ffbb66'}">${i ? PLANETS[i - 1].name : '太阳'}</button>`).join('')}</div>
+    <div class="lab-row"><select id="stopTime" aria-label="停留时长"><option value="6">每站 6 秒</option><option value="12" selected>每站 12 秒</option><option value="25">每站 25 秒</option></select><button class="gold" id="launchCruise">开始巡航</button></div>
     <label class="check"><input type="checkbox" id="repeatCruise" checked>循环播放</label>
-    <div class="lab-row"><select id="stopTime" aria-label="停留时长"><option value="6">每站 6 秒</option><option value="12" selected>每站 12 秒</option><option value="25">每站 25 秒</option></select><button class="gold" id="launchCruise">开始巡航</button></div>`
+    <p>从所选站点出发，依次前往更远的天体。循环时会回到太阳。近景可拖动视角、暂停或切换站点。</p>`,
+    () => {
+      chooseStop(stops[firstStop]);
+      onScenePick((body) => chooseStop(body.id));
+    }
   );
+  function chooseStop(id: string) {
+    if (!stops.includes(id)) return;
+    firstStop = stops.indexOf(id);
+    $('route')
+      .querySelectorAll<HTMLElement>('button')
+      .forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.stop === id)));
+    markBodies(stops.slice(firstStop), 'route');
+    $('launchCruise').textContent = '从' + allBodies.get(id)!.labelText + '出发';
+  }
+  $('route').onclick = (e) => chooseStop((e.target as HTMLElement).dataset.stop ?? '');
   $('launchCruise').onclick = () => start('cruise');
   $('journeyPause').onclick = () => {
     paused = !paused;

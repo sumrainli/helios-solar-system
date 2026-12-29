@@ -1,7 +1,8 @@
-import { allBodies, state } from '../core/state';
+import { allBodies, dom, state } from '../core/state';
 import { $ } from '../core/utils';
 import { extras, tracks } from '../data/extended';
-import { addPage, lab } from './explorer';
+import { markBodies } from './guide';
+import { addPage, closeExplorer, exploring } from './explorer';
 import { selectBody } from '../interaction/navigation';
 import { seek } from './time';
 
@@ -52,7 +53,9 @@ export function initAtlas() {
   addPage(
     'atlas',
     '深空图鉴',
-    `${['矮行星', '小行星', '彗星', '航天器']
+    `<p class="scene-hint">选择目标，镜头将跟随它在太阳系中的位置。</p>
+    <button id="atlasDetail" class="gold" hidden>查看详情</button>
+    ${['矮行星', '小行星', '彗星', '航天器']
       .map(
         (category) =>
           `<h2>${category}</h2><div class="atlas-grid">${extras
@@ -69,14 +72,29 @@ export function initAtlas() {
     <h2>太阳系的边界</h2><canvas id="frontier" width="1000" height="200"></canvas>
     <input id="au" type="range" min="0" max="5" step=".001" value="2.08" aria-label="日心距离对数刻度">
     <p id="scaleRead"></p><p>拖动对数标尺。太阳风吹出的日球层在不同方向上的边界并不相同，图中以约 120 AU 为例。更远处的奥尔特云是推测中的冰质天体群，范围仅为示意。</p>`,
-    drawFrontier
+    () => {
+      drawFrontier();
+      showTarget(state.focus?.id);
+    }
   );
+  function showTarget(id?: string) {
+    const detail = $('atlasDetail');
+    detail.hidden = !id;
+    if (id) detail.textContent = '查看' + allBodies.get(id)!.labelText + '详情';
+    $('atlas')
+      .querySelectorAll<HTMLElement>('[data-extra]')
+      .forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.extra === id && !el.dataset.peri)));
+    markBodies(id ? [id] : extras.filter((p) => !p.craft).map((p) => p.id), 'atlas');
+  }
+  dom.space.addEventListener('focuschange', () => {
+    if (exploring('atlas')) showTarget(state.focus?.id);
+  });
+  $('atlasDetail').onclick = () => closeExplorer();
   $('au').oninput = drawFrontier;
   $('atlas').onclick = (e) => {
     const btn = (e.target as HTMLElement).closest('button');
     const id = btn?.dataset.extra;
     if (!id) return;
-    lab().close();
     if (btn.dataset.peri) seek(Date.parse('1986-02-09T11:00:00Z'));
     if (tracks[id]) {
       const jd = state.simTime / 86400000 + 2440587.5;
@@ -84,6 +102,8 @@ export function initAtlas() {
       if (jd < t.jd || jd > t.jd + 30 * (t.xyz.length - 1)) seek(Date.parse('2025-01-01T00:00Z'));
     }
     // 在下一帧按新时刻求完坐标后，再规划飞行落点。
-    requestAnimationFrame(() => selectBody(allBodies.get(id)));
+    requestAnimationFrame(() => {
+      if (exploring('atlas')) selectBody(allBodies.get(id));
+    });
   };
 }

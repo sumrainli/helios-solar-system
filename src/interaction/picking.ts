@@ -1,4 +1,4 @@
-import { allBodies, dom, planetObjects, pickables, rt, state } from '../core/state';
+import { allBodies, dom, labelItems, markedBodies, planetObjects, pickables, rt, state } from '../core/state';
 import { PLANETS } from '../data/bodies';
 import type { Body } from '../types';
 
@@ -29,6 +29,23 @@ export function pickAt(clientX: number, clientY: number): Body | null {
   rt.pointerNdc.x = (clientX / w) * 2 - 1;
   rt.pointerNdc.y = -(clientY / h) * 2 + 1;
   rt.raycaster.setFromCamera(rt.pointerNdc, rt.camera);
+
+  // 全景中的卫星和小天体可能只有几个像素，圆环内取离指针最近的标记。
+  if (!state.focus && markedBodies.size) {
+    let nearest: Body | null = null;
+    let best = 10;
+    for (const { body, el } of labelItems) {
+      if (!el._shown && !markedBodies.has(body.id)) continue;
+      const ndc = body.worldPos.clone().project(rt.camera);
+      if (ndc.z < -1 || ndc.z > 1) continue;
+      const dist = Math.hypot((ndc.x - rt.pointerNdc.x) * w / 2, (ndc.y - rt.pointerNdc.y) * h / 2);
+      if (dist < best) {
+        nearest = body;
+        best = dist;
+      }
+    }
+    if (nearest) return nearest;
+  }
 
   const focus = state.focus;
   const parentId = !focus ? null : focus.type === 'planet' ? focus.id : focus.type === 'moon' ? focus.parentId : null;

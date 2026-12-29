@@ -11,7 +11,7 @@ import { easeInOutSmoother } from './utils';
 const MIN_PLANET_PX = 1.8;
 
 export function applyPlanetScale(): void {
-  const tanHalf = Math.tan((rt.camera.fov * DEG) / 2);
+  const tanHalf = Math.tan((rt.camera.fov * DEG) / 2) / rt.camera.zoom;
   const halfH = window.innerHeight / 2;
   // 最小屏幕半径只衬「观测压缩」；切到真实距离时随 scaleBlend 平滑归零，
   // 此时行星严格按真实半径比例绘制（亚像素行星由 labels.ts 的同色星点标位，不放大本体）。

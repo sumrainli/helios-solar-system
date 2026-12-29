@@ -163,7 +163,7 @@ export function updateSun(): void {
   sunGroup.scale.setScalar(sunScale);
 
   // 太阳表面每个像素对应的球面角（弧度），用于高频细节的抗锯齿衰减
-  const fov = (rt.camera.fov * Math.PI) / 180;
+  const fov = (rt.camera.getEffectiveFOV() * Math.PI) / 180;
   const alpha = (2 * Math.tan(fov / 2)) / Math.max(window.innerHeight, 1);
   const footprint = (alpha * Math.max(d - rVis, 0.01)) / rVis;
   if (rt.sunMaterial) rt.sunMaterial.uniforms.uFootprint.value = footprint;

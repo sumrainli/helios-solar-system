@@ -124,6 +124,15 @@ export function targetViewShift(focus: Body | null): { x: number; y: number } {
 
   if (state.immersive) return { x: 0, y: 0 };
 
+  const explorer = dom.explorer;
+  if (explorer && !explorer.hidden) {
+    const rect = explorer.getBoundingClientRect();
+    const below = rect.width > w * 0.8;
+    const top = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
+    const bottom = below ? rect.top : dom.dock.getBoundingClientRect().top;
+    return { x: below ? 0 : (w - rect.left) / 2, y: (h - top - bottom) / 2 };
+  }
+
   // 收起原来的文字面板，沿用现有平滑偏移，不改动用户的旋转和缩放。
   if (dom.timePanel && !dom.timePanel.hidden) {
     if (!focus && !isCompactLayout()) return { x: -w * 0.065, y: 0 };
@@ -324,6 +333,19 @@ export function updateCamera(dt: number): void {
   const camera = rt.camera;
   const controls = rt.controls;
 
+  // 探索时仅收窄投影占用的画幅，保留用户的轨道方向和缩放距离。
+  const explorer = dom.explorer;
+  let zoom = 1;
+  if (explorer && !explorer.hidden) {
+    const rect = explorer.getBoundingClientRect();
+    if (rect.width > window.innerWidth * 0.8) zoom = state.focus ? 0.82 : 0.94;
+    else if (!state.focus && !isCompactLayout()) zoom = Math.min(1, rect.left / (window.innerWidth * 0.83));
+  }
+  if (camera.zoom !== zoom) {
+    const k = state.reducedMotion || Math.abs(zoom - camera.zoom) < 0.001 ? 1 : 1 - Math.exp(-dt * 5);
+    camera.zoom = lerp(camera.zoom, zoom, k);
+    state.viewDirty = true;
+  }
   if (state.flying) {
     const f = state.flying;
     f.t = Math.min(1, f.t + dt / f.duration);

@@ -340,7 +340,7 @@ export function buildPlanet(planet: PlanetData, extra = false): PlanetBody {
     body.moons.push(moonBody);
   });
 
-  if (!extra) createLabel(body);
+  createLabel(body);
   body.moons.forEach((moonBody) => createLabel(moonBody));
   return body;
 }

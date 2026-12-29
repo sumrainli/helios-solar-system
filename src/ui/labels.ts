@@ -1,4 +1,4 @@
-import { dom, labelItems, orbitSunUniforms, rt, state, tmpV1, tmpV2, tmpV3 } from '../core/state';
+import { dom, labelItems, markedBodies, orbitSunUniforms, rt, state, tmpV1, tmpV2, tmpV3 } from '../core/state';
 import { getTanHalfFov, isCompactLayout } from '../camera/camera';
 import type { Body } from '../types';
 
@@ -72,6 +72,7 @@ export function createLabel(body: Body): void {
     item.h = el.offsetHeight + (sideNow ? 10 : 0);
   };
   window.requestAnimationFrame(measure);
+  new ResizeObserver(measure).observe(el);
   if (document.fonts?.ready) document.fonts.ready.then(measure).catch(() => {});
 }
 
@@ -79,6 +80,7 @@ export function initHiddenLabels(): void {
   labelItems.forEach(({ el, line, dot }) => {
     el.style.opacity = '0';
     el.style.pointerEvents = 'none';
+    el.tabIndex = -1;
     el._shown = false;
     line.classList.remove('is-on');
     dot?.classList.remove('is-on');
@@ -107,7 +109,7 @@ function updateSubPixelDots(w: number, h: number, tan: number): void {
     const dot = item.dot;
     if (!dot) continue;
     const body = item.body;
-    let show = orbitSunUniforms.uOverview.value > 0.45 && body.type === 'planet';
+    let show = orbitSunUniforms.uOverview.value > 0.45 && body.kind === 'planet';
     if (show) {
       tmpV3.copy(body.worldPos).sub(camPos);
       const dist = tmpV3.length();
@@ -139,6 +141,7 @@ function updateSubPixelDots(w: number, h: number, tan: number): void {
 
 function setLabelShown(el: HTMLButtonElement & { _shown?: boolean }, show: boolean): void {
   if (el._shown === show) return;
+  el.tabIndex = show ? 0 : -1;
   el._shown = show;
   el.style.opacity = show ? '1' : '0';
   el.style.pointerEvents = show ? 'auto' : 'none';
@@ -158,7 +161,7 @@ export function updateLabels(): void {
   const focus = state.focus;
   const focusId = focus ? focus.id : null;
   const hoveredId = state.hovered ? state.hovered.id : null;
-  const tan = getTanHalfFov();
+  const tan = getTanHalfFov() / camera.zoom;
   const narrow = w < 821;
 
   updateSubPixelDots(w, h, tan);
@@ -167,7 +170,7 @@ export function updateLabels(): void {
     .map((item) => ({
       item,
       priority:
-        item.body.id === focusId
+        markedBodies.has(item.body.id) ? 230 : item.body.id === focusId
           ? 220
           : item.body.id === hoveredId
             ? item.basePriority + 40
@@ -179,7 +182,8 @@ export function updateLabels(): void {
 
   // 手机上把文字面板（顶栏、底栏、hero、详情抽屉 / 返回键）也当作「已占用区域」：
   // 标签避让时不会躲进文字里，也不会从面板底下钻出来
-  if (isCompactLayout() || !dom.timePanel.hidden) {
+  const explorer = dom.explorer;
+  if (isCompactLayout() || !dom.timePanel.hidden || (explorer && !explorer.hidden)) {
     const addUiRect = (el: Element | null, pad = 3): void => {
       if (!el) return;
       const r = el.getBoundingClientRect();
@@ -188,7 +192,10 @@ export function updateLabels(): void {
     };
     addUiRect(document.querySelector('.topbar'));
     addUiRect(dom.dock);
-    if (!dom.timePanel.hidden) {
+    if (explorer && !explorer.hidden) {
+      addUiRect(explorer);
+      if (focus) addUiRect(dom.backBtn);
+    } else if (!dom.timePanel.hidden) {
       addUiRect(dom.timePanel);
       if (focus) addUiRect(dom.backBtn);
     } else if (focus) {
@@ -213,6 +220,13 @@ export function updateLabels(): void {
   };
 
   addExclusion(rt.sunBody, 0.93, 6);
+  if (explorer && !explorer.hidden && !focus) {
+    for (const { body } of labelItems) {
+      if (body.kind === 'planet' || markedBodies.has(body.id)) {
+        addExclusion(body, 1, markedBodies.has(body.id) ? 6 : 2);
+      }
+    }
+  }
   if (focus && focus.type === 'planet') addExclusion(focus, 0.93, 8);
   if (focus && focus.type === 'moon') {
     addExclusion(focus.parent, 0.93, 8);
@@ -233,7 +247,11 @@ export function updateLabels(): void {
     const el = item.el;
     let show = true;
 
-    if (body.type !== 'moon' && orbitSunUniforms.uOverview.value > 0.65) {
+    if (markedBodies.has(body.id) && !focus) {
+      show = true;
+    } else if (body.kind === 'natural' || body.kind === 'craft') {
+      show = false;
+    } else if (body.type !== 'moon' && orbitSunUniforms.uOverview.value > 0.65) {
       // 进出全景时名称跟着天体移动，接近后再由 CSS 淡出。
       show = true;
     } else if (!focus && body.type !== 'moon') {
@@ -302,6 +320,10 @@ export function updateLabels(): void {
       lh = narrow ? 24 : 42;
     }
 
+    if (markedBodies.has(body.id)) {
+      lw = Math.max(lw, item.w);
+      lh = Math.max(lh, item.h - 8);
+    }
     const pad = 3;
     const boxFor = (ax: number, ay: number, below: boolean) =>
       below
@@ -329,6 +351,16 @@ export function updateLabels(): void {
       { ax: x, ay: y - halo - 34, below: false },
       { ax: x, ay: y - halo - 66, below: false },
     ];
+
+    if (explorer && !explorer.hidden) {
+      // 内行星密集时，向轨道带上下两侧腾出标注位置。
+      for (const dy of [30, 62, 94]) {
+        for (const dx of [0, -side, side]) {
+          candidates.push({ ax: x + dx, ay: y + halo + dy, below: true });
+          candidates.push({ ax: x + dx, ay: y - halo - dy, below: false });
+        }
+      }
+    }
 
     let chosen: { ax: number; ay: number; below: boolean; box: { l: number; r: number; t: number; b: number } } | null = null;
     for (const cand of candidates) {

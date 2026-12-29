@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Body, Flight, MoonBody, PlanetBody, StarBody } from '../types';
 
+/** 当前探索工具在主场景标出的天体，按选取顺序排列。 */
+export const markedBodies = new Set<string>();
+
 export interface AppState {
   ready: boolean;
   immersive: boolean;
@@ -77,7 +80,7 @@ export function cacheDom(): void {
     'detailTag', 'detailDesc', 'detailFoot', 'detailHighlight', 'statsGrid', 'moonSection', 'moonCountLabel', 'moonList',
     'moonEmpty', 'parentCard', 'parentOrb', 'parentName', 'tooltip', 'dock', 'playBtn', 'speedRead',
     'observeBtn', 'observeTools', 'observeHint', 'observePause', 'observeOrbits', 'saveShot', 'exitObserve',
-    'timeToggle', 'timePanel', 'timeClose', 'timeForm', 'timeInput', 'timeRange', 'rangeStart', 'rangeEnd',
+    'explorer', 'timeToggle', 'timePanel', 'timeClose', 'timeForm', 'timeInput', 'timeRange', 'rangeStart', 'rangeEnd',
     'fastSpeeds', 'timeNow', 'simDate', 'simClock', 'speeds', 'resetTime', 'planetRail', 'aboutModal', 'aboutBtn', 'detailModel',
   ];
   ids.forEach((id) => {

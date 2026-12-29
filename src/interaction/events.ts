@@ -1,5 +1,5 @@
 import { journeyKey } from '../ui/journeys';
-import { initExplorer, lab } from '../ui/explorer';
+import { initExplorer, exploring, closeExplorer, pickForExplorer } from '../ui/explorer';
 import { resizeRenderer } from '../scene/quality';
 import { allBodies, dom, moonObjects, planetObjects, rt, state } from '../core/state';
 import { applyViewOffset, computeGlobalPose, isCompactLayout, startFlight, targetViewShift } from '../camera/camera';
@@ -7,9 +7,14 @@ import { handleObserveKey, initObserve, toggleTools } from '../ui/observe';
 import { closeTimePanel, togglePause } from '../ui/time';
 import { closeModal, openModal, syncOrbitSwitchUI } from '../ui/hud';
 import { setOrbitFlags } from '../core/orbit';
-import { exitFocus, goBack, selectBody, setScaleMode } from './navigation';
+import type { Body } from '../types';
+import { exitFocus, goBack, selectBody as focusBody, setScaleMode } from './navigation';
 import { hideTooltip, pickAt, showTooltip } from './picking';
 import { isDetailPeek, setDetailPeek, syncDetailLayout, toggleDetailPeek } from '../ui/detail';
+
+function selectBody(body: Body) {
+  if (!pickForExplorer(body)) focusBody(body);
+}
 
 let pointerDown: { x: number; y: number; t: number; id: number; moved: boolean } | null = null;
 let resizeTimer = 0;
@@ -220,13 +225,26 @@ export function bindUIEvents(): void {
     if (moon) selectBody(moon);
   });
 
-  dom.aboutBtn.addEventListener('click', () => { lab().close(); openModal(); });
+  dom.aboutBtn.addEventListener('click', () => { closeExplorer(); openModal(); });
   dom.aboutModal.querySelectorAll('[data-close="modal"]').forEach((el: Element) => {
     el.addEventListener('click', closeModal);
   });
 
   document.addEventListener('keydown', (event: KeyboardEvent) => {
-    if (lab().open || journeyKey(event)) return;
+    if (journeyKey(event)) return;
+    if (exploring()) {
+      if (event.key === 'Escape') {
+        closeExplorer();
+        return;
+      }
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+      if (event.key.toLowerCase() === 'h' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) closeExplorer(true);
+      else if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
+        event.preventDefault();
+        dom.playBtn.click();
+        return;
+      }
+    }
     if (handleObserveKey(event)) return;
     if (event.key === 'Escape') {
       if (dom.aboutModal.classList.contains('is-open')) {
@@ -264,8 +282,8 @@ export function onResize(): void {
   resizeRenderer();
 
   state.viewDirty = true;
-  if (state.immersive && !state.flying) {
-    // 沉浸观测时保留已调整的方向与距离，仅更新画幅。
+  if ((state.immersive || exploring()) && !state.flying) {
+    // 沉浸观测和探索时保留已调整的方向与距离，仅更新画幅。
     applyViewOffset();
     return;
   }

@@ -2,7 +2,7 @@ import * as T from 'three';
 import { extras, tracks, type Extra } from '../data/extended';
 import { mulberry32 } from '../data/bodies';
 import { sampleSmallBody, probePosition } from '../core/extraOrbit';
-import { state, planetObjects, dom } from '../core/state';
+import { markedBodies, state, planetObjects, dom } from '../core/state';
 import { AU_TO_UNITS_REAL } from '../core/constants';
 import { planetSizeBoost } from '../core/scale';
 import { buildPlanet } from './planets';
@@ -186,9 +186,10 @@ export function updateExtended(days: number) {
   const jd = days + 2451545;
   for (const obj of bodies) {
     const p = obj.data as Extra;
-    const active = obj === state.focus || obj === state.departing || obj === state.flying?.source;
-    obj.system.visible = active;
-    obj.orbitLine.visible = !!p.elements && active && (!state.immersive || state.photoOrbits);
+    const visiting = obj === state.focus || obj === state.departing || obj === state.flying?.source;
+    obj.system.visible = visiting || markedBodies.has(obj.id);
+    // 图鉴只标位置，靠近目标后再显示它的轨道。
+    obj.orbitLine.visible = !!p.elements && visiting && (!state.immersive || state.photoOrbits);
     obj.prevWorldPos.copy(obj.worldPos);
     const pos = obj.system.position;
     const track = tracks[p.id];
@@ -200,7 +201,7 @@ export function updateExtended(days: number) {
       const compact = track ? 37 + 28 * Math.log(1 + au) : (Math.min(165, 36 * Math.sqrt(p.au)) / p.au) * au;
       const scale = (compact / au) ** (1 - state.scaleBlend) * AU_TO_UNITS_REAL ** state.scaleBlend;
       pos.multiplyScalar(scale);
-      if (active && p.elements) {
+      if (obj.orbitLine.visible && p.elements) {
         obj.orbitLine.matrix.makeScale(scale, scale, scale).multiply(orbit);
         obj.orbitLine.matrixWorldNeedsUpdate = true;
       }

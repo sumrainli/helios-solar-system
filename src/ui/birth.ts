@@ -3,7 +3,8 @@ import { $, pad2, clamp } from '../core/utils';
 import { heliocentric, lunarPhase } from '../core/ephemeris';
 import { localTime, TIME_MIN, TIME_MAX } from '../core/time';
 import { state } from '../core/state';
-import { addPage, lab } from './explorer';
+import { markBodies } from './guide';
+import { addPage, exploring, previewTime } from './explorer';
 
 function local(ms: number) {
   const d = new Date(ms);
@@ -170,7 +171,7 @@ export function initBirth() {
     'birth',
     '出生星图',
     `<div class="birth-layout">
-    <div><h2>你来到世界的那一天</h2>
+    <div><h2>选择时刻，查看当日行星位置</h2>
     <form id="birthForm">
       <label>出生时刻 · 设备本地时间<input id="birthDate" required type="datetime-local" step="1" min="${local(TIME_MIN)}" max="${local(TIME_MAX)}"></label>
       <label>署名（选填）<input id="birthName" maxlength="14" placeholder="你的名字"></label>
@@ -182,6 +183,7 @@ export function initBirth() {
     <canvas id="birthCanvas" aria-label="出生星图预览"></canvas></div>`,
     () => {
       if (!input.value) input.value = local(state.simTime);
+      markBodies(['sun', ...PLANETS.map((p) => p.id)], 'rays');
       preview();
     }
   );
@@ -205,6 +207,7 @@ export function initBirth() {
       display.hidden = true;
       return;
     }
+    if (exploring('birth')) previewTime(ms);
     display.hidden = false;
     const [w, h] = dimensions();
     status.textContent = `${w} × ${h} PNG`;
@@ -286,7 +289,9 @@ export function initBirth() {
           return;
         }
         const t = clamp((now - start) / 6800, 0, 1);
-        paint(display, bg!, Math.max(TIME_MIN, ms - 90 * 86400000 * (1 - t) ** 2), name.value.trim());
+        const at = Math.max(TIME_MIN, ms - 90 * 86400000 * (1 - t) ** 2);
+        previewTime(at);
+        paint(display, bg!, at, name.value.trim());
         status.textContent = '生成动画中 · ' + Math.min(100, Math.round((now - start) / 80)) + '%';
         if (now - start >= 8000) rec.stop();
         else frame = requestAnimationFrame(draw);
@@ -299,5 +304,5 @@ export function initBirth() {
       status.textContent = '当前浏览器无法导出动画，请保存 PNG';
     }
   };
-  lab().addEventListener('close', () => stopMovie?.());
+  $('birth').addEventListener('leave', () => stopMovie?.());
 }

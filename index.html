@@ -56,9 +56,10 @@
       </div>
     </div>
 
-    <div id="spaceWrap" class="space-wrap" aria-hidden="true">
+    <div id="spaceWrap" class="space-wrap">
       <canvas id="space"></canvas>
-      <div id="labels" class="labels"></div>
+      <svg id="sceneGuide" aria-hidden="true"></svg>
+      <div id="labels" class="labels" role="group" aria-label="主画面天体"></div>
     </div>
     <div class="vignette"></div>
 
@@ -91,7 +92,7 @@
         <button id="observeBtn" class="about-btn observe-btn" type="button" aria-label="沉浸观测与高清截图" aria-keyshortcuts="H" title="沉浸观测与高清截图 (H)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
         </button>
-        <button id="exploreBtn" class="about-btn" type="button" aria-label="探索与设置" title="探索与设置">
+        <button id="exploreBtn" aria-expanded="false" aria-controls="explorer" class="about-btn" type="button" aria-label="探索与设置" title="探索与设置">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m16.5 7.5-3 6-6 3 3-6Z" /></svg><span>探索</span>
         </button>
       </div>
@@ -219,12 +220,14 @@
       <div class="meter"><i id="journeyBar"></i></div>
       <button id="journeyPrev">上一站</button><button id="journeyPause">暂停</button><button id="journeyNext">下一站</button><button id="journeyExit">结束</button>
     </section>
-    <dialog id="explorer" aria-label="探索与设置">
-      <header><span class="eyebrow"><i></i>HELIOS · 探索</span><button id="aboutBtn" type="button">关于本图</button><button id="labClose" aria-label="关闭探索">×</button></header>
-      <nav id="labTabs" aria-label="探索工具"><button data-page="settings">观测设置</button></nav>
+    <aside id="explorer" aria-label="探索与设置" hidden>
+      <nav id="labTabs" aria-label="探索工具">
+        <button data-page="settings" aria-controls="settings">观测设置</button>
+        <button id="labClose" aria-label="关闭探索">×</button>
+      </nav>
       <div class="lab-body">
         <section id="settings">
-          <h2>画质与性能</h2>
+          <div class="lab-row"><h2>画质与性能</h2><button id="aboutBtn" type="button">关于本图</button></div>
           <div class="choices" id="qualities"><button data-quality="auto">自动</button><button data-quality="low">流畅</button><button data-quality="high">高清</button><button data-quality="ultra">极致</button></div>
           <p id="qualityRead"></p><p>自动模式根据持续帧率调整清晰度。流畅模式使用基础行星贴图，高清与极致按设备能力加载更精细的纹理。</p>
           <label class="check"><input id="watermark" type="checkbox">高清截图添加 HELIOS 水印</label>
@@ -232,7 +235,7 @@
           <div class="lab-row"><input id="viewUrl" aria-label="视角链接" readonly><button id="copyView" class="gold">复制链接</button></div>
         </section>
       </div>
-    </dialog>
+    </aside>
 
     <section id="observeTools" class="observe-tools" aria-label="沉浸观测" hidden>
       <p id="observeHint" role="status"></p>

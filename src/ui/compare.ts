@@ -3,7 +3,8 @@ import { allBodies, rt, state } from '../core/state';
 import { $ } from '../core/utils';
 import { metrics } from '../core/physics';
 import { prepareSystemTextures } from '../scene/textures';
-import { addPage, lab } from './explorer';
+import { markBodies } from './guide';
+import { addPage, onScenePick } from './explorer';
 import type { Body } from '../types';
 
 export function catalogue() {
@@ -36,6 +37,8 @@ function fmt(n: number) {
 }
 
 function update() {
+  $('compareHint').textContent = '点选星体或底部索引，加入或移出对比。';
+  markBodies(ids);
   const bodies = ids.map((id) => allBodies.get(id)!);
   $('compareLegend').replaceChildren(
     ...bodies.map((b) => {
@@ -84,7 +87,8 @@ function update() {
   }
 }
 
-let width = 0;
+let width = 0,
+  height = 0;
 export function renderComparison(dt: number) {
   const host = $('compareStage');
   if (!host?.offsetWidth) return;
@@ -94,7 +98,8 @@ export function renderComparison(dt: number) {
     host.append(renderer.domElement);
     width = 0;
   }
-  if (width !== host.clientWidth) {
+  if (width !== host.clientWidth || height !== host.clientHeight) {
+    height = host.clientHeight;
     width = host.clientWidth;
     renderer.setSize(width, host.clientHeight);
     camera.left = -width / host.clientHeight;
@@ -129,13 +134,35 @@ export function initCompare() {
     'compare',
     '天体对比',
     `
+    <p id="compareHint" class="scene-hint" role="status">点选星体或底部索引，加入或移出对比。</p>
     <div class="lab-row"><select id="comparePick" aria-label="添加对比天体"></select><button id="compareAdd" class="gold">添加</button><button id="relative">地球基准</button></div>
     <div id="chosen"></div>
     <div id="compareStage"></div><div id="compareLegend"></div>
     <div class="lab-row"><span class="dim">按实际直径等比排列</span><input id="compareZoom" type="range" min="0.65" max="1.5" step=".01" value="1" aria-label="对比画面缩放"><button id="orderSize">按大小排序</button></div>
     <div class="table-wrap"><table id="compareTable"></table></div>
     <p>可同时对比 2–6 个天体。体积、表面重力及赤道线速按球体近似，不计离心力。卫星按同步自转估算，公转相对母星。尺寸相差悬殊时，小天体可能小于一个像素。</p>`,
-    update
+    () => {
+      const focus = state.focus;
+      if (focus && focus.kind !== 'craft' && !ids.includes(focus.id) && ids.length < 6) ids.push(focus.id);
+      onScenePick((body) => {
+        if (body.kind === 'craft') return;
+        if (ids.includes(body.id)) {
+          if (ids.length === 2) {
+            $('compareHint').textContent = '至少保留两个天体，请先加入其他天体。';
+            return;
+          }
+          ids = ids.filter((id) => body.id !== id);
+        } else {
+          if (ids.length === 6) {
+            $('compareHint').textContent = '已选满六个天体，请先移出一个。';
+            return;
+          }
+          ids.push(body.id);
+        }
+        update();
+      });
+      update();
+    }
   );
   $('compareAdd').onclick = () => {
     if (ids.length < 6) ids.push($<HTMLSelectElement>('comparePick').value);
@@ -156,7 +183,7 @@ export function initCompare() {
     relative = !relative;
     update();
   };
-  lab().addEventListener('close', () => {
+  $('compare').addEventListener('leave', () => {
     if (!renderer) return;
     renderer.domElement.remove();
     renderer.dispose();

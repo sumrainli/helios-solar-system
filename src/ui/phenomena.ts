@@ -8,7 +8,8 @@ import { skyEvents, direction, skyOffset, type SkyEvent } from '../core/events';
 import { sampleSmallBody } from '../core/extraOrbit';
 import { extraById } from '../data/extended';
 import { PLANETS } from '../data/bodies';
-import { addPage, lab } from './explorer';
+import { markBodies } from './guide';
+import { addPage, closeExplorer, previewTime } from './explorer';
 import { seek } from './time';
 import { selectBody } from '../interaction/navigation';
 
@@ -197,6 +198,7 @@ function plot(c: CanvasRenderingContext2D, event: SkyEvent, ms: number) {
 export function initPhenomena() {
   let events: SkyEvent[] = [];
   let playing = false;
+  let frame = 0;
   let ms = 0,
     last = 0,
     progress = 0;
@@ -207,11 +209,14 @@ export function initPhenomena() {
     <canvas id="skyView" width="1000" height="410"></canvas>
     <div class="lab-row"><button id="skyPlay">回放</button><input type="range" id="skyRange" aria-label="天象进度" min="-1000" max="1000" value="0"></div>
     <p class="lab-num" id="skyTime"></p><p id="skyNote"></p>
-    <button class="gold" id="skyGo">在三维场景定位</button>
-    <p>观测图使用星历和几何投影演示，亮度与色彩为示意。三维场景定位到此刻的相关天体，尺寸经过缩放。四季与月相使用模拟年份。</p>`,
+    <button class="gold" id="skyGo">保留此刻并靠近天体</button>
+    <p>观测图使用星历和几何投影演示，亮度与色彩为示意。主画面同步显示天体位置，尺寸经过缩放，遮挡以观测图为准。四季与月相使用模拟年份。</p>`,
     () => {
       const y = new Date(state.simTime).getFullYear();
-      if (events.length && events.at(-1)!.name.startsWith(String(y))) return;
+      if (events.length && events.at(-1)!.name.startsWith(String(y))) {
+        show(progress);
+        return;
+      }
       events = skyEvents(y);
       $('skyList').innerHTML = events
         .map(
@@ -223,17 +228,32 @@ export function initPhenomena() {
   );
   const current = () => events[Number($<HTMLSelectElement>('skyList').value)];
   const range = $<HTMLInputElement>('skyRange');
+  let shown: SkyEvent | undefined;
   function show(t: number) {
     progress = t;
     range.value = String(t);
     const e = current();
     ms = Math.round(e.center + (e.span * t) / 1000);
+    previewTime(ms);
+    if (shown !== e) {
+      shown = e;
+      const ids =
+        e.id === 'pair'
+          ? ['earth', 'jupiter', 'saturn']
+          : e.id === 'line'
+            ? ['earth', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']
+            : e.id === 'comet'
+              ? ['sun', 'halley']
+              : ['earth', 'sun', e.focus];
+      markBodies(ids, 'rays');
+    }
     plot($<HTMLCanvasElement>('skyView').getContext('2d')!, e, ms);
     $('skyTime').textContent = new Date(ms).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
     $('skyNote').textContent = e.note;
   }
   function stop() {
     playing = false;
+    cancelAnimationFrame(frame);
     $('skyPlay').textContent = '回放';
   }
   function tick(now: number) {
@@ -244,7 +264,7 @@ export function initPhenomena() {
     show(Math.min(1000, progress + (now - last) / 7));
     last = now;
     if (progress >= 1000) stop();
-    else requestAnimationFrame(tick);
+    else frame = requestAnimationFrame(tick);
   }
   $('skyList').onchange = $('skyPeak').onclick = () => {
     stop();
@@ -263,11 +283,15 @@ export function initPhenomena() {
     playing = true;
     last = performance.now();
     $('skyPlay').textContent = '暂停';
-    requestAnimationFrame(tick);
+    frame = requestAnimationFrame(tick);
   };
+  $('events').addEventListener('leave', () => {
+    stop();
+    shown = undefined;
+  });
   $('skyGo').onclick = () => {
     stop();
-    lab().close();
+    closeExplorer(true);
     seek(ms);
     requestAnimationFrame(() => selectBody(allBodies.get(current().focus)));
   };
