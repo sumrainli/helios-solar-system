@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="太阳系观测仪：以真实轨道周期运行八大行星、冥王星与二十一颗主要卫星，呈现太阳光照下的昼夜与月相变化。"
+      content="太阳系观测仪：以真实轨道周期运行八大行星、冥王星与二十一颗主要卫星，演示昼夜与月相的变化。"
     />
     <meta name="theme-color" content="#04060b" />
     <link rel="canonical" href="https://helios.movtrue.com/" />
@@ -14,7 +14,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="太阳系观测仪 · HELIOS" />
     <meta property="og:title" content="太阳系观测仪 · HELIOS" />
-    <meta property="og:description" content="以真实轨道周期运行八大行星、冥王星与二十一颗主要卫星，呈现太阳光照下的昼夜与月相变化。" />
+    <meta property="og:description" content="以真实轨道周期运行八大行星、冥王星与二十一颗主要卫星，演示昼夜与月相的变化。" />
     <meta property="og:url" content="https://helios.movtrue.com/" />
     <meta property="og:image" content="https://helios.movtrue.com/icons/icon-512.png" />
     <meta property="og:locale" content="zh_CN" />
@@ -25,7 +25,7 @@
         "@type": "WebApplication",
         "name": "太阳系观测仪 · HELIOS",
         "url": "https://helios.movtrue.com/",
-        "description": "以真实轨道周期运行八大行星、冥王星与二十一颗主要卫星的 3D 太阳系在线模拟，呈现太阳光照下的昼夜与月相变化。",
+        "description": "以真实轨道周期运行八大行星、冥王星与二十一颗主要卫星的 3D 太阳系在线模拟，演示昼夜与月相的变化。",
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Web",
         "inLanguage": "zh-CN",
@@ -84,8 +84,8 @@
           <button type="button" data-mode="compact" class="active" aria-pressed="true">
             <span class="long">观测压缩</span><span class="short">压缩</span>
           </button>
-          <button type="button" data-mode="real" aria-pressed="false">
-            <span class="long">真实距离</span><span class="short">真实</span>
+          <button type="button" data-mode="real" aria-pressed="false" title="行星间距按天文单位展开，天体大小另用比例尺">
+            <span class="long">真实间距</span><span class="short">间距</span>
           </button>
         </div>
         <button id="aboutBtn" class="about-btn" type="button" aria-label="关于本图">
@@ -156,7 +156,7 @@
           <span class="parent-go">回到行星<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></span>
         </button>
       </div>
-      <p class="detail-foot">轨道周期与行星半径按真实比例 · 观测压缩模式下太阳与轨道间距会缩小</p>
+      <p class="detail-foot" id="detailFoot"></p>
       <p class="detail-model" id="detailModel" hidden></p>
     </aside>
 
@@ -192,31 +192,31 @@
         <div class="modal-grid">
           <article>
             <span>01</span>
-            <h3>运动：周期是真的</h3>
-            <p>八大行星与冥王星（矮行星）的公转周期、自转周期与转轴倾角取自 NASA 行星事实表；轨道位置用 JPL 近似轨道要素（1800–2050 年有效）解开普勒方程，冥王星取自同一张表的 Table 2，偏心率 0.249、倾角 17.1° 都明显更大。默认的「实时」模式跟随系统时间，看到的就是此刻行星相对太阳的位置；底部可切换实时，或 1 分 / 1 时 / 1 天 三档流速，切换档位后自动退出实时。二十一颗主要卫星同样使用真实轨道周期，海卫一与金星、天王星保持逆行，冥王星与冥卫一互相潮汐锁定。</p>
+            <h3>行星怎样运行？</h3>
+            <p>默认用同一平面上的圆轨道来比较公转周期。打开「偏心率」，就能看到行星与太阳的距离如何变化。再打开「轨道倾角」，试着从侧面看冥王星的轨道。</p>
           </article>
           <article>
             <span>02</span>
-            <h3>光照：只有一个光源</h3>
-            <p>画面里所有的光都来自中心的太阳。行星与卫星的晨昏线、月相变化和“背光面”都由同一个点光源实时计算，没有额外的补光贴图。</p>
+            <h3>为什么会有月相？</h3>
+            <p>太阳照亮月球的一面。随着观测角度改变，我们能看到的亮面也会变化。画面保留了微弱的环境光，方便辨认背光面的轮廓。卫星使用简化的初始位置，画面中的月相不一定与当天相符。</p>
           </article>
           <article>
             <span>03</span>
-            <h3>关系：层级与大小</h3>
-            <p>「真实距离」下所有尺寸都按同一比例尺：太阳半径 89.6 单位（地球的 109 倍、木星的 9.7 倍），行星、矮行星与卫星的半径也按真实比例缩放，不做任何放大。因为太阳比行星大得多，全景里行星只是些小点——投影不足 1 像素的行星会在它的准确位置显示一个同色小星点，方便找到它，但行星本体仍按真实大小绘制。「观测压缩」为了全景观感把太阳缩到 13 单位（约 1.4 倍木星半径）、明显小于地球的行星略微放大（水星 ×1.40、火星 ×1.25、冥王星 ×1.55），并保证每颗行星在屏幕上至少 1.8 像素。木星、土星、天王星的卫星轨道面跟随行星赤道面，因此天王星的卫星是“竖着”转的。</p>
+            <h3>两种间距怎么看？</h3>
+            <p>「观测压缩」将轨道拉近，缩小太阳并放大小天体，方便同屏比较。「真实间距」按天文单位展开行星轨道，默认取景到土星附近。缩小画面，可以继续找天王星、海王星和冥王星。</p>
           </article>
           <article>
             <span>04</span>
-            <h3>距离：两种观看方式</h3>
-            <p>“观测压缩”把行星间距压紧（水星 24 → 海王星 114 → 冥王星 132 单位），便于同屏观看；“真实距离”按 AU 线性展开（1 AU = 360 单位，太阳半径 89.6、水星近日点 110.7，整条水星轨道留在太阳之外），默认取景到土星轨道（约 9.55 AU）——内侧四颗行星挤在太阳身旁，而天王星（19 AU）、海王星（30 AU）与冥王星（39.5 AU）要缩小视图才能看到。</p>
+            <h3>天体有多大？</h3>
+            <p>「真实间距」下，行星之间的大小比例保留，但相对轨道距离，行星半径放大了约 53 倍。极小的行星另有同色星点标记。两种模式都缩放了卫星轨道，并放大部分小卫星，实际尺寸和平均距离可在详情中查看。</p>
           </article>
         </div>
         <div class="modal-note">
-          <p><b>简化说明</b> 行星轨道为 J2000 黄道面上的二体开普勒轨道，未计入行星间的引力摄动与岁差；关闭「偏心率 / 轨道倾角」后回到共面圆近似。卫星轨道按母星赤道面圆轨道近似，只收录主要代表，并非全部。尺寸与距离各自按同一比例尺，但两者之间的比例（行星半径相对轨道距离）统一放大了约 53 倍——否则行星不足一个像素；这一层放大在两种模式下是一致的，「观测压缩」只是额外缩小了太阳与轨道间距并放大了小行星。本图适合科普与观察，不作历表计算使用。</p>
+          <p><b>模拟范围</b> 「实时」跟随系统时间。行星位置按 JPL 近似轨道要素计算，建议在 1800–2050 年内观察。卫星按公转周期沿圆轨道运动，适合演示相对运动，不能据此预报日月食。</p>
         </div>
         <div class="modal-credits">
           <span>数据 · NASA Planetary Fact Sheet / NASA Moon Pages / JPL 近似轨道要素（卫星计数截至 2026 年 8 月）</span>
-          <span>贴图 · Solar System Scope（CC BY 4.0）· 2K 起步，后台升级至 8K / 4K；冥王星、冥卫一取自 NASA 新视野号；卫星地图取自 NASA 3D Resources / USGS Astrogeology（旅行者、伽利略、卡西尼影像，未拍摄区域以平均色调平滑填补）</span>
+          <span>贴图 · Solar System Scope（CC BY 4.0）· 2K 起步，聚焦时按需升级至 8K / 4K；冥王星、冥卫一取自 NASA 新视野号；卫星地图取自 NASA 3D Resources / USGS Astrogeology（旅行者、伽利略、卡西尼影像，部分低覆盖区域叠加示意纹理，可在详情中切回原图）</span>
           <span>模型 · NASA SVS（月球 LRO）/ NASA 3D Resources（火卫一、火卫二、冥王星、冥卫一）</span>
           <span>渲染 · Three.js · Vite · PWA（可安装到桌面 / 主屏幕，离线可用）</span>
         </div>

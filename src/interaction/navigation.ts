@@ -5,7 +5,7 @@ import { hideTooltip, updateFocusVisibility } from './picking';
 import { resetDetailPeek, showDetail } from '../ui/detail';
 import { updateLabelActive } from '../ui/labels';
 import { syncScaleSwitchUI, updateBackButton, updateDockActive } from '../ui/hud';
-import { prioritizeHiRes } from '../scene/textures';
+import { prepareMoonTextures, prioritizeHiRes } from '../scene/textures';
 import type { Body } from '../types';
 
 export function selectBody(body: Body | null | undefined): void {
@@ -29,6 +29,7 @@ export function selectBody(body: Body | null | undefined): void {
   updateBackButton(body);
   updateDockActive(body.type === 'moon' ? body.parentId : body.type === 'planet' ? body.id : null);
   setControlLimits(body);
+  prepareMoonTextures(body);
   prioritizeHiRes(body.type === 'planet' ? body.id : body.type === 'moon' ? body.parentId : '');
   startFlight(body, 1.55, previous);
 }

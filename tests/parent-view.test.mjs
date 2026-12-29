@@ -1,17 +1,8 @@
-// Node 22.18+ 直接加载项目中的 TypeScript，补齐 Vite 允许省略的扩展名。
-import { registerHooks } from 'node:module';
+import './import-ts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 
-registerHooks({
-  resolve(specifier, context, next) {
-    if (specifier.startsWith('.') && context.parentURL?.endsWith('.ts') && !specifier.endsWith('.ts')) {
-      return next(specifier + '.ts', context);
-    }
-    return next(specifier, context);
-  },
-});
 globalThis.window = { innerWidth: 1280, innerHeight: 720, matchMedia: () => ({ matches: false }) };
 const { rt, state } = await import('../src/core/state.ts');
 const { startFlight, updateCamera } = await import('../src/camera/camera.ts');

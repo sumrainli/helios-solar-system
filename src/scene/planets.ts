@@ -6,8 +6,6 @@ import { DEG } from '../core/constants';
 import { allBodies, moonObjects, orbitSunUniforms, planetObjects, pickables, rt, state } from '../core/state';
 import { orbitRadiusFor, visualRadiusForMoon, visualRadiusForPlanet } from '../core/scale';
 import { createLabel } from '../ui/labels';
-import { buildOrbitGeometry } from '../core/orbit';
-import { makeMoonTexture } from './moonTextures';
 import { createNebula, createStars, initSkyGroup } from './sky';
 import { buildSun } from './sun';
 import type { MoonBody, PlanetBody } from '../types';
@@ -207,7 +205,6 @@ function buildPlanet(planet: PlanetData): void {
 
   const orbitRadius = orbitRadiusFor(planet);
   const baseColor = new THREE.Color(planet.color);
-  const orbitGeo = buildOrbitGeometry(planet, state.useEcc, state.useInc);
 
   // 轨道线：正常参与深度测试（行星、太阳本体都会挡住它）；
   // 挡在太阳前面的那段落在圆面上会自动提亮，背后那半圈仍被太阳遮住
@@ -227,8 +224,8 @@ function buildPlanet(planet: PlanetData): void {
     depthWrite: false,
     depthTest: true,
   });
-  const orbitLine = new THREE.LineLoop(orbitGeo, orbitMat);
-  orbitLine.scale.setScalar(orbitRadius);
+  const orbitLine = new THREE.LineLoop(rt.planetOrbitUnitGeometry, orbitMat);
+  orbitLine.matrixAutoUpdate = false; // 由 sampleOrbit 写入完整的轨道变换
   orbitLine.renderOrder = -5;
   rt.scene.add(orbitLine);
 
@@ -279,12 +276,10 @@ function buildPlanet(planet: PlanetData): void {
     moonPlane.add(marker);
 
     const mat = new THREE.MeshStandardMaterial({
-      map: makeMoonTexture(moonData),
-      color: 0xffffff,
+      color: moonData.color,
       roughness: 0.95,
       metalness: 0,
     });
-    if (rt.textures[moonData.id]) addSurfaceDetail(mat, moonData.id);
     const moonMesh = new THREE.Mesh(marsMoonGeometry(moonData.id) ?? rt.sphereMid, mat);
     moonMesh.scale.setScalar(moonR);
     moonMesh.position.x = moonOrbitR;

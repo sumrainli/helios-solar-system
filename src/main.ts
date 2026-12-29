@@ -5,7 +5,7 @@ import { allBodies, cacheDom, planetObjects, rt, state } from './core/state';
 import { applyScaleBlend, updateBodies, updateScaleBlend } from './core/orbit';
 import { updateCamera } from './camera/camera';
 import { setupRenderer } from './scene/setup';
-import { loadTextures, upgradeTextures } from './scene/textures';
+import { loadTextures, prepareMoonTextures } from './scene/textures';
 import { buildSolarSystem } from './scene/planets';
 import { updateSun } from './scene/sun';
 import { updateSky } from './scene/sky';
@@ -40,7 +40,7 @@ function loop(now: number): void {
   const days = (state.simTime - J2000_MS) / STARDATE_MS;
 
   updateScaleBlend(dt); // 尺度切换时平滑过渡轨道与太阳半径（需在 updateBodies 之前）
-  updateBodies(days);
+  updateBodies(days, dt);
   updateCamera(dt);
   // 退出飞行全部结束后，再收掉途中保留的卫星系统（回到全景的隐藏状态）
   if (state.departing && !state.flying) {
@@ -65,7 +65,7 @@ function loop(now: number): void {
 }
 
 async function init(): Promise<void> {
-  // 进度：0–6 初始化，6–90 贴图（32 张逐张计数），90–99 组装场景，首帧渲染后 100
+  // 进度：0–6 初始化，6–90 贴图（仅全景可见资源），90–99 组装场景，首帧渲染后 100
   setLoaderProgress(2, '正在点亮恒星', 'IGNITING THE SUN');
   cacheDom();
   setupRenderer();
@@ -73,7 +73,6 @@ async function init(): Promise<void> {
   syncOrbitSwitchUI();
   bindCanvasEvents();
   bindUIEvents();
-  setLoaderProgress(6, '正在载入行星贴图 0 / 32', 'LOADING TEXTURES');
 
   rt.textures = await loadTextures((done, total) => {
     setLoaderProgress(6 + 84 * (done / total), `正在载入行星贴图 ${done} / ${total}`, 'LOADING TEXTURES');
@@ -97,20 +96,17 @@ async function init(): Promise<void> {
     if (!document.hidden) lastFrame = 0;
   });
 
-  // 首屏出图后，在后台把贴图逐张升级到 8K / 4K
-  window.setTimeout(() => {
-    upgradeTextures();
-  }, 1400);
-
   window.requestAnimationFrame(loop);
   window.requestAnimationFrame(() => {
     window.requestAnimationFrame(() => {
       setLoaderProgress(100, '已就绪', 'READY');
       document.body.classList.add('loaded');
+      registerServiceWorker(); // 首帧之后再预缓存离线资源，避免与行星贴图争抢带宽
       // 静态档案页的深链：/?focus=earth / ?focus=moon 打开后直接聚焦该天体
       const deepLink = new URLSearchParams(window.location.search).get('focus');
       const body = deepLink ? allBodies.get(deepLink) : undefined;
       if (body) {
+        prepareMoonTextures(body);
         window.setTimeout(() => {
           if (!state.focus && !state.flying) selectBody(body);
         }, 900);
@@ -118,8 +114,6 @@ async function init(): Promise<void> {
     });
   });
 }
-
-registerServiceWorker();
 
 init().catch((error) => {
   console.error('[HELIOS] failed to initialise', error);

@@ -1,6 +1,6 @@
-import * as THREE from 'three';
-import { J2000_MS, ORBITAL_ELEMENTS, PLANETS, SUN, TAU, type PlanetData } from '../data/bodies';
-import { DEG, STARDATE_MS } from './constants';
+import { sampleOrbit } from './orbitPath';
+import { PLANETS, SUN, TAU } from '../data/bodies';
+import { DEG } from './constants';
 import { planetObjects, rt, state } from './state';
 import { orbitRadiusFor, planetSizeBoost } from './scale';
 import { easeInOutSmoother } from './utils';
@@ -34,9 +34,7 @@ export function applyScaleBlend(): void {
     const obj = planetObjects.get(planet.id);
     if (!obj) return;
     obj.orbitRadius = orbitRadiusFor(planet);
-    obj.orbitLine.scale.setScalar(obj.orbitRadius);
   });
-  applyPlanetScale();
 }
 
 /** 开始一次尺度过渡：轨道半径、轨道线与太阳半径一起平滑变化 */
@@ -57,132 +55,31 @@ export function updateScaleBlend(dt: number): boolean {
   return true;
 }
 
-interface Vec3Like {
-  x: number;
-  y: number;
-  z: number;
-}
+// 从当前形状继续过渡，连续点按开关也不会瞬移。只在动画帧更新坐标，
+// 避免提前覆盖 prevWorldPos，导致聚焦中的相机漏掉本帧位移。
+const shape = { ecc: 0, inc: 0, fromEcc: 0, fromInc: 0, t: 1 };
 
-/**
- * 由 JPL 近似轨道要素求行星的日心黄道坐标（AU，Z 轴指向黄北极）。
- * useEcc / useInc 关闭时分别退化为正圆、共面轨道。
- */
-export function heliocentricAU(
-  planet: PlanetData,
-  days: number,
-  useEcc: boolean,
-  useInc: boolean,
-  out: Vec3Like = { x: 0, y: 0, z: 0 }
-): Vec3Like {
-  const el = ORBITAL_ELEMENTS[planet.id];
-  const T = days / 36525;
-  const a = planet.au;
-  const e = useEcc ? Math.max(0, el.ecc + el.eccRate * T) : 0;
-  const inc = useInc ? (el.incDeg + el.incRate * T) * DEG : 0;
-  const L = (planet.meanLonDeg + el.meanLonRate * T) * DEG;
-  const peri = (el.lonPeriDeg + el.lonPeriRate * T) * DEG;
-  const node = (el.lonNodeDeg + el.lonNodeRate * T) * DEG;
-  const w = peri - node;
-  const M = L - peri;
-
-  // 解开普勒方程 M = E - e·sinE
-  let E = M + e * Math.sin(M);
-  for (let k = 0; k < 8; k++) {
-    const dE = (M - (E - e * Math.sin(E))) / (1 - e * Math.cos(E));
-    E += dE;
-    if (Math.abs(dE) < 1e-11) break;
-  }
-
-  const xo = a * (Math.cos(E) - e);
-  const yo = a * Math.sqrt(1 - e * e) * Math.sin(E);
-
-  // 近地点幅角 → 轨道倾角 → 升交点黄经
-  const cw = Math.cos(w);
-  const sw = Math.sin(w);
-  const x1 = xo * cw - yo * sw;
-  const y1 = xo * sw + yo * cw;
-  const ci = Math.cos(inc);
-  const si = Math.sin(inc);
-  const y2 = y1 * ci;
-  const z2 = y1 * si;
-  const cn = Math.cos(node);
-  const sn = Math.sin(node);
-
-  out.x = x1 * cn - y2 * sn;
-  out.y = x1 * sn + y2 * cn;
-  out.z = z2;
-  return out;
-}
-
-/** 轨道线：单位半长轴（a = 1），场景坐标（Y 向上），便于按 orbitRadius 统一缩放 */
-export function buildOrbitGeometry(
-  planet: PlanetData,
-  useEcc: boolean,
-  useInc: boolean,
-  segments = 288
-): THREE.BufferGeometry {
-  const el = ORBITAL_ELEMENTS[planet.id];
-  const e = useEcc ? el.ecc : 0;
-  const inc = useInc ? el.incDeg * DEG : 0;
-  const node = el.lonNodeDeg * DEG;
-  const w = (el.lonPeriDeg - el.lonNodeDeg) * DEG;
-  const cw = Math.cos(w);
-  const sw = Math.sin(w);
-  const ci = Math.cos(inc);
-  const si = Math.sin(inc);
-  const cn = Math.cos(node);
-  const sn = Math.sin(node);
-
-  const positions = new Float32Array(segments * 3);
-  for (let i = 0; i < segments; i++) {
-    const E = (i / segments) * TAU;
-    const xo = Math.cos(E) - e;
-    const yo = Math.sqrt(1 - e * e) * Math.sin(E);
-    const x1 = xo * cw - yo * sw;
-    const y1 = xo * sw + yo * cw;
-    const y2 = y1 * ci;
-    const z2 = y1 * si;
-    const x = x1 * cn - y2 * sn;
-    const y = x1 * sn + y2 * cn;
-    positions[i * 3] = x;
-    positions[i * 3 + 1] = z2;
-    positions[i * 3 + 2] = -y;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  return geo;
-}
-
-/** 偏心率 / 倾角开关变化后重建全部轨道线，并立即刷新行星位置 */
 export function setOrbitFlags(flags: { ecc?: boolean; inc?: boolean }): void {
   if (flags.ecc !== undefined) state.useEcc = flags.ecc;
   if (flags.inc !== undefined) state.useInc = flags.inc;
-
-  PLANETS.forEach((planet) => {
-    const obj = planetObjects.get(planet.id);
-    if (!obj) return;
-    const old = obj.orbitLine.geometry;
-    const geo = buildOrbitGeometry(planet, state.useEcc, state.useInc);
-    obj.orbitLine.geometry = geo;
-    if (old && old !== rt.planetOrbitUnitGeometry) old.dispose();
-  });
-
-  updateBodies((state.simTime - J2000_MS) / STARDATE_MS);
+  shape.fromEcc = shape.ecc;
+  shape.fromInc = shape.inc;
+  shape.t = 0;
 }
 
-const posAU: Vec3Like = { x: 0, y: 0, z: 0 };
-
-export function updateBodies(days: number): void {
+export function updateBodies(days: number, dt = 0): void {
+  shape.t = state.reducedMotion ? 1 : Math.min(1, shape.t + dt / 0.65);
+  const blend = easeInOutSmoother(shape.t);
+  shape.ecc = shape.fromEcc + (Number(state.useEcc) - shape.fromEcc) * blend;
+  shape.inc = shape.fromInc + (Number(state.useInc) - shape.fromInc) * blend;
   for (const planet of PLANETS) {
     const obj = planetObjects.get(planet.id);
     if (!obj) continue;
     obj.prevWorldPos.copy(obj.worldPos);
     obj.moons.forEach((m) => m.prevWorldPos.copy(m.worldPos));
 
-    // 真实距离模式下按 AU 线性映射；观测压缩模式下按各自 orbitCompact 等比缩放
-    const scale = obj.orbitRadius / planet.au;
-    const p = heliocentricAU(planet, days, state.useEcc, state.useInc, posAU);
-    obj.system.position.set(p.x * scale, p.z * scale, -p.y * scale);
+    sampleOrbit(planet, days, obj.orbitRadius, shape.ecc, shape.inc, obj.orbitLine.matrix, obj.system.position);
+    obj.orbitLine.matrixWorldNeedsUpdate = true;
 
     const spin = (TAU * days) / planet.rotationDays;
     obj.mesh.rotation.y = spin;

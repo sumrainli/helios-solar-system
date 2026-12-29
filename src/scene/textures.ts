@@ -1,3 +1,6 @@
+import { makeMoonTexture } from './moonTextures';
+import { addSurfaceDetail } from './coverage';
+import type { Body, MoonBody } from '../types';
 import * as THREE from 'three';
 import { planetObjects, rt, state } from '../core/state';
 
@@ -7,7 +10,6 @@ const TEXTURE_FILES = {
   venus: 'textures/2k_venus_atmosphere.webp',
   earth: 'textures/2k_earth_daymap.webp',
   earthClouds: 'textures/earth_clouds_alpha.webp',
-  moon: 'textures/2k_moon.webp',
   mars: 'textures/2k_mars.webp',
   jupiter: 'textures/2k_jupiter.webp',
   saturn: 'textures/2k_saturn.webp',
@@ -15,6 +17,10 @@ const TEXTURE_FILES = {
   uranus: 'textures/2k_uranus.webp',
   neptune: 'textures/2k_neptune.webp',
   pluto: 'textures/pluto.webp',
+} as const;
+
+const MOON_FILES: Record<string, string> = {
+  moon: 'textures/2k_moon.webp',
   charon: 'textures/charon.webp',
   // 小卫星实拍地图（NASA 3D Resources / USGS Astrogeology，等距圆柱投影，已转 1024×512 WebP）
   phobos: 'textures/moons/phobos.webp',
@@ -78,55 +84,79 @@ function configure(tex: THREE.Texture, key: string): THREE.Texture {
   return tex;
 }
 
+const loader = new THREE.TextureLoader();
+
+async function loadBase(key: string, file: string): Promise<THREE.Texture | null> {
+  const fallback = MOBILE_HI_FILES[key];
+  const attempts = fallback ? [file, file, fallback] : [file, file];
+  for (const [i, path] of attempts.entries()) {
+    if (i === 1) await delay(200);
+    try {
+      const tex = await loader.loadAsync(import.meta.env.BASE_URL + path);
+      if (path === fallback && (isSmallOrLowPower() || path === HI_RES_FILES[key])) upgraded.add(key);
+      return configure(tex, key);
+    } catch (error) {
+      if (i === attempts.length - 1) console.warn(`[HELIOS] texture failed: ${key}`, error);
+    }
+  }
+  return null;
+}
+
 export async function loadTextures(
   onProgress?: (loaded: number, total: number) => void
 ): Promise<Record<string, THREE.Texture | null>> {
-  const base = import.meta.env.BASE_URL;
-  const loader = new THREE.TextureLoader();
   maxAnisotropy = Math.min(rt.renderer.capabilities.getMaxAnisotropy(), 8);
-  const entries = Object.entries(TEXTURE_FILES) as [string, string][];
-  const total = entries.length;
+  const entries = Object.entries(TEXTURE_FILES);
   let done = 0;
-  onProgress?.(0, total);
-  const results = await Promise.allSettled(
-    entries.map(([key, file]) =>
-      loader.loadAsync(`${base}${file}`).catch(async () => {
-        // 首次请求中断时重试一次，仍失败则优先用同天体的另一档资源。
-        await new Promise(resolve => window.setTimeout(resolve, 200));
-        try {
-          return await loader.loadAsync(`${base}${file}`);
-        } catch (error) {
-          if (!MOBILE_HI_FILES[key]) throw error;
-          const fallback = await loader.loadAsync(`${base}${MOBILE_HI_FILES[key]}`);
-          if (onDemand || MOBILE_HI_FILES[key] === HI_RES_FILES[key]) upgraded.add(key);
-          return fallback;
-        }
-      }).then((tex) => {
-        configure(tex, key);
-        // 解码完成就立即上传到 GPU：进度条能把这一步也算进去，首帧也不会被 32 次上传拖慢
-        try {
-          rt.renderer.initTexture(tex);
-        } catch {
-          /* 上传失败时 Three 会在首次渲染时自行重试 */
-        }
-        return tex;
-      }).finally(() => onProgress?.(++done, total))
-    )
-  );
+  onProgress?.(0, entries.length);
   const loaded: Record<string, THREE.Texture | null> = {};
-  results.forEach((result, i) => {
-    const key = entries[i][0];
-    if (result.status === 'fulfilled') {
-      loaded[key] = result.value;
-    } else {
-      console.warn(`[HELIOS] texture failed: ${key}`, result.reason);
-      loaded[key] = null;
+  await Promise.all(entries.map(async ([key, file]) => {
+    const tex = await loadBase(key, file);
+    loaded[key] = tex;
+    if (tex) {
+      try {
+        rt.renderer.initTexture(tex);
+      } catch {
+        // 未完成的上传由 Three.js 在首次使用时重试。
+      }
     }
-  });
+    onProgress?.(++done, entries.length);
+  }));
   return loaded;
 }
 
+// 全景无需创建 21 张卫星纹理。先请求选中的卫星，再加载同系统的其他卫星。
+// 请求期间复用任务，失败后保留程序化纹理，下次进入系统可重试。
+const loadingMoons = new Set<string>();
+
+async function loadMoon(moon: MoonBody): Promise<void> {
+  const { id } = moon;
+  if (rt.textures[id] || loadingMoons.has(id)) return;
+  loadingMoons.add(id);
+  try {
+    const tex = await loadBase(id, MOON_FILES[id]);
+    const mat = moon.mesh.material as THREE.MeshStandardMaterial;
+    if (!tex && mat.map) return;
+    rt.textures[id] = tex;
+    mat.map = tex ?? makeMoonTexture(moon.data);
+    mat.color.set(0xffffff);
+    if (tex) addSurfaceDetail(mat, id);
+    mat.needsUpdate = true;
+  } finally {
+    loadingMoons.delete(id);
+  }
+}
+
+export function prepareMoonTextures(body: Body): void {
+  if (body.type === 'star') return;
+  if (body.type === 'moon') void loadMoon(body);
+  const system = body.type === 'moon' ? body.parent : body;
+  for (const moon of system.moons) void loadMoon(moon);
+}
+
 function swapTexture(key: string, tex: THREE.Texture): void {
+  // 先上传再替换，上传失败时保留可用的基础材质。
+  if (tex !== baseMaps.get(key)) rt.renderer.initTexture(tex);
   const swapMaterialMap = (mat: any) => {
     if (!mat) return;
     const old = mat.map as THREE.Texture | null;
@@ -134,7 +164,7 @@ function swapTexture(key: string, tex: THREE.Texture): void {
     mat.visible = true;
     mat.color.set(0xffffff);
     mat.needsUpdate = true;
-    if (old && old !== tex) old.dispose();
+    if (old && old !== tex && old !== baseMaps.get(key)) old.dispose();
   };
 
   if (key === 'earthClouds') {
@@ -145,14 +175,6 @@ function swapTexture(key: string, tex: THREE.Texture): void {
     swapMaterialMap(planetObjects.get(key)?.mesh?.material);
   }
   rt.textures[key] = tex;
-  // 立即上传到 GPU：如果承载它的天体此刻是隐藏的（正在聚焦别的天体），
-  // Three.js 会把上传推迟到它重新可见的那一帧——通常正好是退出飞行的展开瞬间，
-  // 8K 贴图上传要 ~100ms，会让动画卡一下。这里趁“安静”把上传提前做掉。
-  try {
-    rt.renderer.initTexture(tex);
-  } catch {
-    /* 上传失败时 Three 会在首次渲染时自行重试 */
-  }
 }
 
 /**
@@ -180,89 +202,73 @@ function isSmallOrLowPower(): boolean {
   return smallScreen || lowPower;
 }
 
-let queue: string[] | null = null;
-let upgrading = false;
-/** 手机 / 低配：不后台全量升级，改成「聚焦哪颗就加载哪颗的 4K 版」 */
-const onDemand = isSmallOrLowPower();
 const upgraded = new Set<string>();
-const pending = new Set<string>();
-let onDemandChain: Promise<void> = Promise.resolve();
+const baseMaps = new Map<string, THREE.Texture>();
+const recentSystems = new Set<string>();
+let requested = '';
+let worker: Promise<void> | null = null;
 
-const settle = () => new Promise<void>((resolve) => window.setTimeout(resolve, 60));
-// 相机飞行 / 拖拽期间不换贴图：解码与上传会占用主线程几十到上百毫秒，撞上飞行动画就会“一抽一抽”
-const waitUntilQuiet = async (): Promise<void> => {
-  while (state.flying || state.dragging) await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
-};
-
-async function loadAndSwap(key: string, mobile: boolean): Promise<void> {
-  if (upgraded.has(key)) return;
-  const file = mobile || rt.renderer.capabilities.maxTextureSize < 8192 ? MOBILE_HI_FILES[key] || HI_RES_FILES[key] : HI_RES_FILES[key];
-  if (!file) return;
-  const base = import.meta.env.BASE_URL;
-  const loader = new THREE.TextureLoader();
-  try {
-    const tex = await loader.loadAsync(`${base}${file}`);
-    // 解码完成时如果正好在飞行，等飞行结束再换上去（上传会让一帧卡住）
-    await waitUntilQuiet();
-    configure(tex, key);
-    swapTexture(key, tex);
-    upgraded.add(key);
-  } catch (error) {
-    console.warn(`[HELIOS] hi-res texture failed: ${key}`, error);
-  }
-  // 每换一张让出一帧，避免和交互、动画抢时间
-  await settle();
+function textureKeys(id: string): string[] {
+  return PLANET_TEXTURE_KEYS[id] ?? [id];
 }
 
-/**
- * 聚焦某颗行星时调用：
- *  - 桌面：把它（和它的环/云层）的高分辨率贴图提到后台升级队列最前；
- *  - 手机 / 低配：排队加载它的 4K 版（只加载这一颗，不加载其他行星，也不加载 8K）。
- */
-export function prioritizeHiRes(planetId: string): void {
-  if (!planetId) return;
-  const keys = PLANET_TEXTURE_KEYS[planetId] || [planetId];
+function reserveSystem(id: string, limit: number): void {
+  recentSystems.delete(id);
+  recentSystems.add(id);
+  while (recentSystems.size > limit) {
+    const oldest = recentSystems.values().next().value!;
+    recentSystems.delete(oldest);
+    for (const key of textureKeys(oldest)) {
+      const base = baseMaps.get(key);
+      if (!base) continue; // 首屏请求失败时保留唯一可用的高清图。
+      swapTexture(key, base);
+      upgraded.delete(key);
+      baseMaps.delete(key);
+    }
+  }
+}
 
-  if (queue && queue.length) {
-    keys.forEach((key) => {
-      const i = queue!.indexOf(key);
-      if (i > 0) {
-        queue!.splice(i, 1);
-        queue!.unshift(key);
+const delay = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
+
+async function upgradeSelected(): Promise<void> {
+  while (requested) {
+    const id = requested;
+    requested = '';
+    const small = isSmallOrLowPower() || rt.renderer.capabilities.maxTextureSize < 8192;
+    const files = small ? MOBILE_HI_FILES : HI_RES_FILES;
+    const stillSelected = () => {
+      const focus = state.focus;
+      return (focus?.type === 'moon' ? focus.parentId : focus?.id) === id;
+    };
+    for (const key of textureKeys(id)) {
+      if (!stillSelected() || !files[key]) break;
+      if (upgraded.has(key)) {
+        if (recentSystems.delete(id)) recentSystems.add(id);
+        continue;
       }
-    });
-    return;
+      try {
+        const tex = await loader.loadAsync(import.meta.env.BASE_URL + files[key]);
+        while (stillSelected() && (state.flying || state.dragging)) await delay(80);
+        if (!stillSelected()) {
+          tex.dispose();
+          break;
+        }
+        reserveSystem(id, small ? 1 : 2);
+        const base = rt.textures[key];
+        if (base) baseMaps.set(key, base);
+        swapTexture(key, configure(tex, key));
+        upgraded.add(key);
+        await delay(60);
+      } catch (error) {
+        console.warn(`[HELIOS] hi-res texture failed: ${key}`, error);
+      }
+    }
   }
-
-  if (!onDemand) return;
-  keys.forEach((key) => {
-    if (!HI_RES_FILES[key] || upgraded.has(key) || pending.has(key)) return;
-    pending.add(key);
-    onDemandChain = onDemandChain
-      .then(() => loadAndSwap(key, true))
-      .then(() => {
-        pending.delete(key);
-      })
-      .catch(() => {
-        pending.delete(key);
-      });
-  });
 }
 
-/**
- * 首屏用 2K 贴图快速出图，随后在后台逐张换成高分辨率贴图；
- * 小屏或低配设备不后台全量升级：改为聚焦时按需加载 4K 贴图（见 prioritizeHiRes），节省显存与流量。
- */
-export async function upgradeTextures(): Promise<void> {
-  if (upgrading || onDemand) return;
-  upgrading = true;
-  queue = Object.keys(HI_RES_FILES);
-
-  while (queue.length) {
-    await waitUntilQuiet();
-    const key = queue.shift()!;
-    await loadAndSwap(key, false);
-  }
-  queue = null;
-  upgrading = false;
+/** 快速切换时只保留最新的请求，避免后台把所有行星都升级到 8K。 */
+export function prioritizeHiRes(planetId: string): void {
+  if (!HI_RES_FILES[planetId]) return;
+  requested = planetId;
+  if (!worker) worker = upgradeSelected().finally(() => { worker = null; });
 }

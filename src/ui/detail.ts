@@ -84,6 +84,11 @@ function setDescription(id: string, text: string): void {
 
 function renderDetail(body: Body): void {
   resetDetailBlocks();
+  dom.detailFoot.textContent = body.type === 'moon'
+    ? '卫星轨道与大小为示意，详情列出平均距离和实际直径。'
+    : state.mode === 'real'
+      ? '行星轨道按天文单位展开，天体大小另用比例尺。'
+      : '轨道间距已压缩，太阳缩小，部分小天体放大。';
 
   if (body.type === 'star') {
     dom.detail.classList.add('is-star');
@@ -159,7 +164,7 @@ function renderDetail(body: Body): void {
         ? '几乎倒立着自转'
         : p.id === 'pluto'
           ? '几乎“倒立”着自转'
-          : '相对公转轨道面';
+          : '相对轨道面法线';
     addStat('转轴倾角', `${p.tiltDeg.toFixed(2)}°`, tiltNote);
     addStat('轨道速度', `${p.orbitalSpeed.toFixed(1)} km/s`, '相对太阳的平均速度');
 
@@ -204,7 +209,9 @@ function renderDetail(body: Body): void {
   dom.detailEn.textContent = m.en;
   dom.detailTag.textContent = `环绕${parent.data.name}运行`;
   setDescription(m.id, m.desc);
-  dom.detailHighlight.textContent = `它被${parent.data.name}的引力潮汐锁定，始终以同一面朝向母星。`;
+  dom.detailHighlight.textContent = m.id === 'moon'
+    ? '月球几乎总以同一面朝向地球。这里演示明暗变化，月相未经当天的观测数据校准。'
+    : `它被${parent.data.name}的引力潮汐锁定，始终以同一面朝向母星。`;
 
   const period = Math.abs(m.periodDays);
   addStat(
