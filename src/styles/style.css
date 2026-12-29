@@ -449,6 +449,12 @@ body.is-focus .vignette {
 .label-moon::after {
   height: 6px;
 }
+.label[data-id="halley"] .label-cn {
+  color: var(--accent);
+}
+.rail-item[data-id="halley"] {
+  min-width: 78px;
+}
 .label-sun .label-cn {
   font-size: 14px;
 }

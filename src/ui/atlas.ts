@@ -1,6 +1,6 @@
 import { allBodies, dom, state } from '../core/state';
 import { $ } from '../core/utils';
-import { extras, tracks } from '../data/extended';
+import { extras, HALLEY_PERIHELION, tracks } from '../data/extended';
 import { markBodies } from './guide';
 import { addPage, closeExplorer, exploring } from './explorer';
 import { selectBody } from '../interaction/navigation';
@@ -95,7 +95,7 @@ export function initAtlas() {
     const btn = (e.target as HTMLElement).closest('button');
     const id = btn?.dataset.extra;
     if (!id) return;
-    if (btn.dataset.peri) seek(Date.parse('1986-02-09T11:00:00Z'));
+    if (btn.dataset.peri) seek(HALLEY_PERIHELION);
     if (tracks[id]) {
       const jd = state.simTime / 86400000 + 2440587.5;
       const t = tracks[id];

@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { extras, tracks, type Extra } from '../data/extended';
+import { extras, HALLEY_ACCENT, tracks, type Extra } from '../data/extended';
 import { mulberry32 } from '../data/bodies';
-import { sampleSmallBody, probePosition } from '../core/extraOrbit';
+import { placeHalley, sampleSmallBody, probePosition } from '../core/extraOrbit';
 import { markedBodies, state, planetObjects, dom } from '../core/state';
 import { AU_TO_UNITS_REAL } from '../core/constants';
 import { planetSizeBoost } from '../core/scale';
@@ -145,13 +145,17 @@ export function buildExtended() {
     else terrain(body.mesh, p, i);
     bodies.push(body);
     if (p.id === 'halley') {
+      body.orbitMat.uniforms.uColor.value.set(HALLEY_ACCENT);
+      body.orbitMat.uniforms.uOpacity.value = 0.38;
       const rand = mulberry32(1986),
         positions: number[] = [];
-      for (let k = 0; k < 10000; k++) {
+      for (let k = 0; k < 20000; k++) {
         const t = rand() ** 2,
           a = rand() * 6.283,
-          r = (0.023 + 0.095 * t) * rand() ** 2;
-        positions.push(Math.cos(a) * r + 0.045 * t * t, Math.sin(a) * r, t);
+          r = (0.011 + 0.083 * Math.sqrt(t)) * rand() ** 1.2;
+        const dust = k % 3 !== 0;
+        const width = dust ? r : r * 0.32;
+        positions.push(Math.cos(a) * width + (dust ? 0.10 * t * t : 0), Math.sin(a) * width, t);
       }
       const geometry = new T.BufferGeometry();
       geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
@@ -168,8 +172,8 @@ export function buildExtended() {
         geometry,
         new T.PointsMaterial({
           map: new T.CanvasTexture(mist),
-          color: 0x9cdbff,
-          size: 0.19,
+          color: HALLEY_ACCENT,
+          size: 0.29,
           transparent: true,
           depthWrite: false,
           blending: T.AdditiveBlending,
@@ -187,9 +191,9 @@ export function updateExtended(days: number) {
   for (const obj of bodies) {
     const p = obj.data as Extra;
     const visiting = obj === state.focus || obj === state.departing || obj === state.flying?.source;
-    obj.system.visible = visiting || markedBodies.has(obj.id);
-    // 图鉴只标位置，靠近目标后再显示它的轨道。
-    obj.orbitLine.visible = !!p.elements && visiting && (!state.immersive || state.photoOrbits);
+    const inScene = p.id === 'halley' || visiting;
+    obj.system.visible = inScene || markedBodies.has(obj.id);
+    obj.orbitLine.visible = !!p.elements && inScene && (!state.immersive || state.photoOrbits);
     obj.prevWorldPos.copy(obj.worldPos);
     const pos = obj.system.position;
     const track = tracks[p.id];
@@ -198,20 +202,24 @@ export function updateExtended(days: number) {
       if (track) probePosition(p.id, jd, pos);
       else sampleSmallBody(p, jd, pos, orbit);
       const au = pos.length();
-      const compact = track ? 37 + 28 * Math.log(1 + au) : (Math.min(165, 36 * Math.sqrt(p.au)) / p.au) * au;
-      const scale = (compact / au) ** (1 - state.scaleBlend) * AU_TO_UNITS_REAL ** state.scaleBlend;
-      pos.multiplyScalar(scale);
-      if (obj.orbitLine.visible && p.elements) {
-        obj.orbitLine.matrix.makeScale(scale, scale, scale).multiply(orbit);
-        obj.orbitLine.matrixWorldNeedsUpdate = true;
+      if (p.id === 'halley') {
+        placeHalley(pos, orbit, state.scaleBlend);
+        obj.orbitLine.matrix.copy(orbit);
+      } else {
+        const compactScale = track ? (37 + 28 * Math.log(1 + au)) / au : Math.min(165, 36 * Math.sqrt(p.au)) / p.au;
+        const scale = compactScale ** (1 - state.scaleBlend) * AU_TO_UNITS_REAL ** state.scaleBlend;
+        pos.multiplyScalar(scale);
+        if (obj.orbitLine.visible) obj.orbitLine.matrix.makeScale(scale, scale, scale).multiply(orbit);
       }
+      if (obj.orbitLine.visible) obj.orbitLine.matrixWorldNeedsUpdate = true;
       if (track && (jd < track.jd || jd > track.jd + 30 * (track.xyz.length - 1)))
         note = '超出采样期，显示最近端点 · ';
       note += `距太阳 ${au.toFixed(3)} AU`;
       if (p.id === 'halley') {
-        const activity = Math.min(1, 1.5 / au) ** 2;
-        tail.visible = au < 6;
-        tail.material.opacity = 0.105 * activity;
+        const activity = Math.min(1, 1.5 / au) ** 2 * (1 - T.MathUtils.smoothstep(au, 4, 6));
+        tail.visible = activity > 0;
+        obj.cometActivity = activity;
+        tail.material.opacity = 0.036 * activity;
         tail.scale.setScalar(1 + 22 * activity);
         tail.quaternion.setFromUnitVectors(dir, obj.worldPos.copy(pos).normalize());
       }

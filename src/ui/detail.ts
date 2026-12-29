@@ -1,8 +1,9 @@
-import { extraById,tracks } from '../data/extended';
+import { seek } from './time';
+import { extraById, HALLEY_ACCENT, HALLEY_PERIHELION, tracks } from '../data/extended';
 import { hasPartialMap, surfaceDetail } from '../scene/coverage';
 import { SUN } from '../data/bodies';
 import { dom, moonObjects, state } from '../core/state';
-import { isCompactLayout } from '../camera/camera';
+import { isCompactLayout, startFlight } from '../camera/camera';
 import { formatNumber, hexToRgbString } from '../core/utils';
 import { hiResBadgeText, hiResStatusFor } from '../scene/highres';
 import type { Body } from '../types';
@@ -128,6 +129,22 @@ function renderDetail(body: Body): void {
       dom.detailEn.textContent=p.en.toUpperCase();
       dom.detailTag.textContent=extra.craft?'航天器结构示意':'近似轨道 · 艺术化表面';
       dom.detailDesc.textContent=p.desc;
+      if (p.id === 'halley') {
+        setDetailAccent(HALLEY_ACCENT);
+        dom.detailIndex.textContent = '1P';
+        const replay = document.createElement('button');
+        replay.type = 'button';
+        replay.className = 'surface-toggle';
+        replay.textContent = '回看 1986 年近日点与彗尾';
+        replay.onclick = () => {
+          seek(HALLEY_PERIHELION);
+          // 等模拟更新到近日点后，从当前朝向平滑移到能看清彗尾的侧面。
+          requestAnimationFrame(() => {
+            if (state.focus === body && state.simTime === HALLEY_PERIHELION) startFlight(body, 1.25, body);
+          });
+        };
+        dom.detailDesc.append(replay);
+      }
       dom.moonSection.hidden=true;
       dom.detailHighlight.textContent=extra.craft ? tracks[p.id]?'JPL Horizons 日心轨迹，每 30 天取样，采样点之间线性插值。':'模型和轨道尺寸经过放大，仅作运行原理演示。':'按 JPL 瞬时轨道要素推演，形状与颜色为示意，远离参考历元时误差增大。';
       if (!extra.craft) {

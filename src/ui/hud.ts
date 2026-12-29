@@ -1,3 +1,4 @@
+import { halley, HALLEY_ACCENT } from '../data/extended';
 import { PLANETS } from '../data/bodies';
 import { dom, state } from '../core/state';
 import { hexToRgbString } from '../core/utils';
@@ -7,7 +8,8 @@ import { initTimeControls } from './time';
 export function buildDock(): void {
   initTimeControls();
 
-  PLANETS.forEach((planet) => {
+  const comet = { ...halley, color: HALLEY_ACCENT, index: '1P', en: 'Halley' };
+  [...PLANETS, comet].forEach((planet) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'rail-item';

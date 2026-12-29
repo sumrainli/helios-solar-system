@@ -1,4 +1,5 @@
 import { dom, labelItems, markedBodies, orbitSunUniforms, rt, state, tmpV1, tmpV2, tmpV3 } from '../core/state';
+import { HALLEY_ACCENT } from '../data/extended';
 import { getTanHalfFov, isCompactLayout } from '../camera/camera';
 import type { Body } from '../types';
 
@@ -21,7 +22,8 @@ export function createLabel(body: Body): void {
   el.className =
     'label ' + (body.type === 'moon' ? 'label-moon' : body.type === 'star' ? 'label-sun' : 'label-planet');
   el.dataset.id = body.id;
-  el.style.setProperty('--accent', body.type === 'star' ? '#efc27c' : body.data.color);
+  const accent = body.id === 'halley' ? HALLEY_ACCENT : body.type === 'star' ? '#efc27c' : body.data.color;
+  el.style.setProperty('--accent', accent);
   const en = body.type === 'moon' ? '' : `<span class="label-en">${(body.data as { en: string }).en}</span>`;
   el.innerHTML = `${en}<span class="label-cn"><i></i>${body.labelText}</span>`;
   el.setAttribute(
@@ -44,20 +46,21 @@ export function createLabel(body: Body): void {
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const g = document.createElementNS(SVG_NS, 'g');
     g.setAttribute('class', 'label-dot');
-    g.style.color = body.data.color;
+    g.style.color = accent;
+    if (body.id === 'halley') line.style.stroke = accent;
     const halo = document.createElementNS(SVG_NS, 'circle');
     halo.setAttribute('class', 'label-dot-halo');
     halo.setAttribute('r', '3.2');
     const core = document.createElementNS(SVG_NS, 'circle');
     core.setAttribute('class', 'label-dot-core');
-    core.setAttribute('r', '1.25');
+    core.setAttribute('r', body.id === 'halley' ? '1.8' : '1.25');
     g.append(halo, core);
     leaderLayer().appendChild(g);
     dot = g;
   }
 
   const planetPriority: Record<string, number> = {
-    pluto: 90, neptune: 89, uranus: 88, saturn: 87, jupiter: 86,
+    halley: 91, pluto: 90, neptune: 89, uranus: 88, saturn: 87, jupiter: 86,
     mars: 84, earth: 83, venus: 82, mercury: 81,
   };
   const basePriority =
@@ -109,7 +112,7 @@ function updateSubPixelDots(w: number, h: number, tan: number): void {
     const dot = item.dot;
     if (!dot) continue;
     const body = item.body;
-    let show = orbitSunUniforms.uOverview.value > 0.45 && body.kind === 'planet';
+    let show = orbitSunUniforms.uOverview.value > 0.45 && (body.kind === 'planet' || body.id === 'halley');
     if (show) {
       tmpV3.copy(body.worldPos).sub(camPos);
       const dist = tmpV3.length();
@@ -220,9 +223,9 @@ export function updateLabels(): void {
   };
 
   addExclusion(rt.sunBody, 0.93, 6);
-  if (explorer && !explorer.hidden && !focus) {
+  if (!focus) {
     for (const { body } of labelItems) {
-      if (body.kind === 'planet' || markedBodies.has(body.id)) {
+      if (body.kind === 'planet' || body.id === 'halley' || markedBodies.has(body.id)) {
         addExclusion(body, 1, markedBodies.has(body.id) ? 6 : 2);
       }
     }
@@ -249,7 +252,7 @@ export function updateLabels(): void {
 
     if (markedBodies.has(body.id) && !focus) {
       show = true;
-    } else if (body.kind === 'natural' || body.kind === 'craft') {
+    } else if ((body.kind === 'natural' && body.id !== 'halley') || body.kind === 'craft') {
       show = false;
     } else if (body.type !== 'moon' && orbitSunUniforms.uOverview.value > 0.65) {
       // 进出全景时名称跟着天体移动，接近后再由 CSS 淡出。
@@ -320,7 +323,7 @@ export function updateLabels(): void {
       lh = narrow ? 24 : 42;
     }
 
-    if (markedBodies.has(body.id)) {
+    if (markedBodies.has(body.id) || body.id === 'halley') {
       lw = Math.max(lw, item.w);
       lh = Math.max(lh, item.h - 8);
     }
@@ -352,7 +355,7 @@ export function updateLabels(): void {
       { ax: x, ay: y - halo - 66, below: false },
     ];
 
-    if (explorer && !explorer.hidden) {
+    if (!focus || (explorer && !explorer.hidden)) {
       // 内行星密集时，向轨道带上下两侧腾出标注位置。
       for (const dy of [30, 62, 94]) {
         for (const dx of [0, -side, side]) {
@@ -378,7 +381,7 @@ export function updateLabels(): void {
     }
 
     placed.push(chosen.box);
-    if (body.type === 'planet' && rPx > 18) {
+    if (focus && body.type === 'planet' && rPx > 18) {
       // 后续标签不要压在这颗巨行星的圆面上
       const rr = Math.min(rPx * 0.85, h * 0.4);
       placed.push({ l: x - rr - 3, r: x + rr + 3, t: y - rr - 3, b: y + rr + 3 });

@@ -9,6 +9,7 @@ export function hideTooltip(): void {
 export function metaFor(body: Body): string {
   if (body.type === 'star') return '恒星 · G2V · 太阳系中心';
   if (body.type === 'planet') {
+    if ('category' in body.data) return `${body.data.category} · ${body.data.en}`;
     if (body.data.dwarf) return `矮行星 · ${body.data.en}`;
     const count = PLANETS.filter((p) => !p.dwarf).length;
     return `行星 ${body.data.index} / ${String(count).padStart(2, '0')} · ${body.data.en}`;
@@ -30,11 +31,12 @@ export function pickAt(clientX: number, clientY: number): Body | null {
   rt.pointerNdc.y = -(clientY / h) * 2 + 1;
   rt.raycaster.setFromCamera(rt.pointerNdc, rt.camera);
 
-  // 全景中的卫星和小天体可能只有几个像素，圆环内取离指针最近的标记。
-  if (!state.focus && markedBodies.size) {
+  // 全景中的彗星可能只有几个像素，给星点留出点选范围。
+  if (!state.focus) {
     let nearest: Body | null = null;
     let best = 10;
     for (const { body, el } of labelItems) {
+      if (!markedBodies.size && body.id !== 'halley') continue;
       if (!el._shown && !markedBodies.has(body.id)) continue;
       const ndc = body.worldPos.clone().project(rt.camera);
       if (ndc.z < -1 || ndc.z > 1) continue;

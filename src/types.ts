@@ -33,6 +33,8 @@ export interface PlanetBody extends BaseBody {
   orbitLine: THREE.LineLoop;
   orbitMat: THREE.ShaderMaterial;
   orbitRadius: number;
+  /** 由实际日心距离估算的彗星活动强度，供彗尾和取景共用。 */
+  cometActivity?: number;
   /** 拾取球（半径跟随显示半径更新） */
   pick: THREE.Mesh;
   moons: MoonBody[];

@@ -60,7 +60,7 @@ const rocks: [string, string, string, string, number, number, string, number[], 
     NaN,
     '#756957',
     [0.967279227, 17.94283564, 162.242224, 58.859936, 111.865548, 2446470.95896102, 27760.99611],
-    '它逆向绕太阳运行。靠近太阳时，挥发物逸出，彗尾向背日方向伸展。试着回到 1986 年的近日点。',
+    '哈雷彗星约每 76 年逆向绕太阳一周。靠近太阳时，彗核受热释放气体和尘埃，彗尾向背日方向伸展。',
   ],
   [
     'vesta',
@@ -145,3 +145,6 @@ export const extras: Extra[] = [...rocks, ...ships].map((_, i) => {
   };
 });
 export const extraById = new Map(extras.map((e) => [e.id, e]));
+export const halley = extraById.get('halley')!;
+export const HALLEY_ACCENT = '#9cdbff';
+export const HALLEY_PERIHELION = Date.parse('1986-02-09T11:00:00Z');

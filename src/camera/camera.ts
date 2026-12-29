@@ -70,6 +70,13 @@ export function computeFocusPose(body: Body): THREE.Vector3 {
   if (tmpV1.lengthSq() < 1e-6) tmpV1.set(0, 0, -1);
   tmpV1.normalize();
 
+  // 彗星活跃期，留出背日方向的空间，避免镜头正对彗尾。
+  if (body.type === 'planet' && (body.cometActivity ?? 0) > 0.2) {
+    const side = tmpV1.clone().applyAxisAngle(rt.camera.up, -66 * DEG);
+    side.y = 0.55;
+    return side.normalize().multiplyScalar(r * (isCompactLayout() ? 34 : 26));
+  }
+
   const elevation = body.type === 'moon' ? 0.3 : 0.4;
   let bestDir = new THREE.Vector3(0, 0, 1);
   let bestScore = -Infinity;
