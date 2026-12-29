@@ -206,7 +206,6 @@ export function updateExtended(days: number, shape: { inc: number; ecc: number }
       if (p.id === 'halley') {
         placeHalley(pos, orbit, state.scaleBlend, shape.ecc);
         obj.orbitLine.matrix.copy(orbit);
-        if (!state.useEcc) note = '圆轨道示意 · 按椭圆轨道估算';
       } else {
         const compactScale = track ? (37 + 28 * Math.log(1 + au)) / au : Math.min(165, 36 * Math.sqrt(p.au)) / p.au;
         const scale = compactScale ** (1 - state.scaleBlend) * AU_TO_UNITS_REAL ** state.scaleBlend;
@@ -218,6 +217,7 @@ export function updateExtended(days: number, shape: { inc: number; ecc: number }
         note = '超出采样期，显示最近端点 · ';
       note += `距太阳 ${au.toFixed(3)} AU`;
       if (p.id === 'halley') {
+        if (!state.useEcc) note = `圆轨道示意 · ${note}（按椭圆轨道估算）`;
         const activity = Math.min(1, 1.5 / au) ** 2 * (1 - T.MathUtils.smoothstep(au, 4, 6));
         tail.visible = activity > 0;
         obj.cometActivity = activity;
